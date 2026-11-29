@@ -453,7 +453,7 @@
         : x.kind === 'revise'
         ? (x.상태 === 'check' ? '<span class="tag waiting">Goal reached · teacher checking</span>'
            : x.상태 === 'closed' ? '<span class="tag waiting">Closed · final feedback coming</span>'
-           : x.상태 === 'first' ? '<span class="tag waiting">Teacher checking your comments</span>'
+           : x.상태 === 'first' ? '<span class="tag waiting">Comments coming</span>'
            : '<button class="act" data-i="' + i + '" data-act="rev">' + (x.상태 === 'done' ? 'View' : 'Revise') + '</button>')
         : x.kind === 'ready'
         ? '<button class="act" data-i="' + i + '" data-act="view">View feedback</button>'
@@ -706,7 +706,7 @@
     link.textContent = 'View feedback'; link.target = '_blank';
     if (d.revise) {
       $('doneIcon').textContent = '✓';
-      $('doneMsg').textContent = 'Submitted! Your teacher will check the comments on your essay first. You will get an email when your revision page is ready. Then revise until you reach 80.';
+      $('doneMsg').textContent = 'Submitted! Your comments are being prepared. You will get an email when your revision page is ready. Then revise until you reach 80.';
       link.textContent = 'Open my revision page →'; link.href = d.revise; link.target = '_self';
       link.classList.remove('hidden');
     } else if (d.공개) {

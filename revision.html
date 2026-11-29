@@ -675,8 +675,13 @@ function loadFirstReview() {
 
 function renderFirstPending(box) {
   var w = el('div', 'waitbox');
-  w.appendChild(el('div', 'w1', 'Your teacher is checking your comments'));
-  w.appendChild(el('div', 'w2', 'Your essay got comments on every paragraph. Your teacher is reading them first. They will appear here when your teacher is done, and you will get an email.'));
+  if (state.firstAuto) {   // outline passed: no teacher check, comments open by themselves in a few minutes
+    w.appendChild(el('div', 'w1', 'Your comments are on the way'));
+    w.appendChild(el('div', 'w2', 'Your outline passed, so your comments will appear here in a few minutes. You will also get an email.'));
+  } else {
+    w.appendChild(el('div', 'w1', 'Your teacher is checking your comments'));
+    w.appendChild(el('div', 'w2', 'Your essay got comments on every paragraph. Your teacher is reading them first. They will appear here when your teacher is done, and you will get an email.'));
+  }
   w.appendChild(el('p', 'hint', 'This page updates by itself. You can keep it open.'));
   box.appendChild(w);
   startPolling();
@@ -1118,7 +1123,7 @@ function showSubmitted() {
   if (window.innerWidth < 640) fb.scrollIntoView({ behavior: 'smooth', block: 'start' });
   var s2 = document.getElementById('status');
   if (state.pending) s2.textContent = 'You reached your goal! Your teacher will give you final feedback.';
-  else if (state.firstPending) s2.textContent = 'Submitted! Your teacher is checking your comments.';
+  else if (state.firstPending) s2.textContent = state.firstAuto ? 'Submitted! Your comments will be ready in a few minutes.' : 'Submitted! Your teacher is checking your comments.';
   else if (!state.done) s2.textContent = 'Submitted! Read the feedback, then keep revising.';
   if (state.done) LIVE.asking = false;
   liveSend();

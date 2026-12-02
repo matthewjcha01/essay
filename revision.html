@@ -25,19 +25,29 @@
     font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Segoe UI", Roboto, sans-serif;
     font-size: 16px; line-height: 1.55;
   }
-  .wrap { max-width: 1280px; margin: 0 auto; padding: 14px 16px; }
-  header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 10px 16px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
   .brand { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); font-weight: 700; }
-  h1 { font-size: 22px; margin: 0; line-height: 1.2; }
+  h1 { font-size: 19px; margin: 0; line-height: 1.2; }
   .meta { color: var(--muted); font-size: 14px; }
-  .prompt { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin-bottom: 12px; }
+  /* ★프롬프트: 평소엔 한 줄로 접고, Show 를 누르면 펼침 */
+  .prompt { display: flex; align-items: baseline; gap: 8px; background: var(--card); border: 1px solid var(--line);
+            border-radius: 10px; padding: 6px 12px; margin-bottom: 8px; }
+  .prompt .label { flex: none; margin: 0; }
+  .prompt .ptxt { flex: 1; min-width: 0; }
+  .prompt.fold .ptxt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .prompt .ptog { flex: none; width: auto; background: none; color: var(--accent); border: 0; padding: 0 4px; min-height: 0;
+                  font-size: 13px; font-weight: 700; }
   .label { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
-  .grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 14px; }
+  /* ★내 글 칸을 크게: 왼쪽(피드백 | 내 아웃라인 탭) 2 : 내 글 3. 아웃라인을 고치는 동안만 1 : 1 */
+  .grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 14px; }
+  .grid.oledit2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .panel { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
-  /* 옆으로 나란히: 화면 한 장에 맞추고, 양쪽이 각자 스크롤 */
+  .panel.editor { padding: 10px 14px 10px; }
+  /* 옆으로 나란히: 화면 한 장에 맞추고, 양쪽이 각자 스크롤 (iPad Safari 는 100vh 가 실제보다 커서 dvh 로) */
   @media (min-width: 640px) {
     html, body { height: 100%; }
-    .wrap { height: 100vh; display: flex; flex-direction: column; }
+    .wrap { height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
     .grid { flex: 1; min-height: 0; }
     .fb { overflow: auto; min-height: 0; }
     .editor { display: flex; flex-direction: column; min-height: 0; }
@@ -92,7 +102,15 @@
   /* 문장 표시 안에 들어간 작은 표시 (문법·철자 등) — 바깥 색 위에 밑줄로 구분 */
   .marked mark mark { padding: 0; box-shadow: inset 0 -2px 0 rgba(0,0,0,.45); }
   .notes { margin: 2px 0 12px; padding: 0; list-style: none; font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif; }
-  .notes li { display: flex; gap: 8px; padding: 6px 0; border-top: 1px dashed var(--line); }
+  .notes li { display: flex; gap: 8px; padding: 6px 4px; border-top: 1px dashed var(--line); cursor: pointer; border-radius: 4px; }
+  .notes li:hover { background: #f3f6f5; }
+  .notes li.on { background: var(--accent-soft); }
+  .marked mark[data-n] { cursor: pointer; }
+  .quote.jump, li.jump { cursor: pointer; }
+  /* ★코멘트를 누르면 내 글의 그 자리를 잠깐 노랗게 */
+  ::highlight(mgjump) { background-color: #ffd95a; }
+  .jumpbox { position: absolute; z-index: 50; background: rgba(255, 210, 60, .45); border-radius: 3px; pointer-events: none;
+             transition: opacity .6s; }
   .notes .n { flex: 0 0 auto; font-weight: 800; color: var(--muted); min-width: 18px; }
   .notes .tag { flex: 0 0 auto; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 1px 8px; height: fit-content; }
   .tag.fix { background: var(--no-bg); color: var(--no); } .tag.check { background: var(--mid-bg); color: var(--mid); }
@@ -105,23 +123,48 @@
   .tool.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
   .tool.wide { width: auto; padding: 0 10px; font: 13px -apple-system, "Segoe UI", sans-serif; }
   .tools .sep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
+  .tools h2 { margin: 0 8px 0 0; }
+  /* ★리비전 화면만 줄 간격 1.6 (쓰기 페이지는 MLA 두 줄 간격 그대로) */
   .doc { width: 100%; overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: #fff;
-         padding: 22px 26px; font: 17px/2 "Times New Roman", Times, serif; color: #000; outline: none; min-height: 50vh; }
+         padding: 16px 22px; font: 17px/1.6 "Times New Roman", Times, serif; color: #000; outline: none; min-height: 50vh; }
   .doc:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
-  .doc p { margin: 0; text-indent: .5in; min-height: 2em; }
+  .doc p { margin: 0; text-indent: .5in; min-height: 1.6em; }
+  /* ★제출 규칙: 제출 버튼 옆 한 줄 */
+  .rules1 { font-size: 12.5px; color: var(--muted); line-height: 1.4; }
+  .bar .left { display: flex; flex-direction: column; gap: 2px; flex: 1 1 240px; }
+  .bar .count { white-space: nowrap; }
+  /* ★iPad 화상 키보드가 올라와 있는 동안: 키보드 위 남은 화면을 내 글이 전부 씀 */
+  .kstrip { display: none; align-items: center; gap: 6px; background: var(--mid-bg); border-radius: 8px; padding: 4px 6px; margin-bottom: 6px;
+            font-size: 14px; }
+  .kstrip .kt { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kstrip button { width: auto; min-height: 0; padding: 4px 12px; background: var(--card); color: var(--ink); border: 1px solid var(--line);
+                   font-size: 16px; }
+  body.kbd header, body.kbd .prompt, body.kbd #fb, body.kbd .olcol, body.kbd .rules1, body.kbd .count,
+  body.kbd .tools h2, body.kbd .rules { display: none !important; }
+  body.kbd .wrap { position: fixed; left: 0; right: 0; top: var(--vvt, 0px); height: var(--vvh, 100%); max-width: none;
+                   padding: 6px 8px; display: flex; flex-direction: column; }
+  body.kbd .grid, body.kbd .grid.three, body.kbd .grid.three.oledit, body.kbd .grid.oledit2 {
+    grid-template-columns: minmax(0, 1fr); flex: 1; min-height: 0; }
+  body.kbd .editor { display: flex; flex-direction: column; min-height: 0; padding: 6px 8px; }
+  body.kbd .editor .doc { flex: 1; min-height: 0; }
+  body.kbd .kstrip { display: flex; }
+  body.kbd .tools { margin-bottom: 4px; }
+  body.kbd .bar { margin-top: 6px; }
+  body.kbd .bar button { min-height: 38px; padding: 6px 16px; width: auto; }
+  body.kbd .status { margin-top: 4px; min-height: 0; }
   .doc p.c, .doc p[style*="center"] { text-indent: 0; text-align: center; }
   .doc[contenteditable="false"] { background: #FAFAF7; }
   .rules { margin-top: 10px; padding: 8px 12px; border: 1px solid #e3e6ea; border-radius: 8px; background: #f8f9fb; font-size: 13px; color: #4a5058; }
   .rules .rt { font-weight: 600; margin-bottom: 2px; }
   .rules ul { margin: 0; padding-left: 18px; }
-  .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; flex-wrap: wrap; }
   .count { color: var(--muted); font-size: 14px; }
   button {
     background: var(--accent); color: #fff; border: 0; border-radius: 10px; padding: 12px 22px;
     font: inherit; font-weight: 700; cursor: pointer; min-height: 46px;
   }
   button:disabled { opacity: .55; cursor: default; }
-  .status { margin-top: 10px; font-size: 14px; color: var(--muted); min-height: 20px; }
+  .status { margin-top: 6px; font-size: 14px; color: var(--muted); min-height: 0; }
   .status.err { color: var(--no); font-weight: 600; }
   .spin { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent);
           border-radius: 50%; animation: s 0.9s linear infinite; vertical-align: -2px; margin-right: 6px; }
@@ -174,7 +217,7 @@ var TOKEN = (new URLSearchParams(location.search).get('t') || '').replace(/[^a-z
 //   (학생이 수업 전이라 모니터에 안 보일 때 선생님이 글을 보려고 여는 용도. 학생 화면과 섞이지 않음)
 var VIEW = new URLSearchParams(location.search).get('view') === 'teacher';
 // ★이 페이지 버전 — GitHub 에 새로 올릴 때마다 바꿈. 열려 있는 옛 창은 5분마다 확인해서 새로 고치라고 알려 줌
-var PAGE_V = '2026-11-20c';
+var PAGE_V = '2026-12-02a';
 function checkNewVersion() {
   if (!window.fetch) return;
   fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
@@ -372,6 +415,7 @@ function makeEditor(markup) {
 }
 
 function renderGoalsOnly(box, goals) {
+  JUMP.list = []; JUMP.i = -1;
   if (state.full) {
     box.appendChild(el('h2', null, 'Your first draft'));
     box.appendChild(el('p', 'hint', 'Read the comments on every paragraph. Fix the red and yellow parts in your essay, then press Submit to get a new score.'));
@@ -438,12 +482,13 @@ function renderGoalsOnly(box, goals) {
     if (frPut && frPut.placed) box.appendChild(el('p', 'hint', 'These are marked in your essay above — look for “Grammar.”'));
     if (gl.length) {
       box.appendChild(el('p', 'hint', 'Find these in your essay and fix them yourself:'));
-      var gu = el('ul'); gl.forEach(function (t) { gu.appendChild(el('li', null, '“' + t + '”')); }); box.appendChild(gu);
+      var gu = el('ul'); gl.forEach(function (t) { var li = el('li', null, '“' + t + '”'); gu.appendChild(li); jumpAdd({ quote: t, part: 'Grammar' }, li); }); box.appendChild(gu);
     }
   }
 }
 
 function renderFeedback(box, fb, count) {
+  JUMP.list = []; JUMP.i = -1;
   box.appendChild(el('h2', null, 'Feedback on submission ' + count));
   if (state.teacherNote) {
     var tn = el('div', 'tnote');
@@ -510,7 +555,7 @@ function renderFeedback(box, fb, count) {
     d.appendChild(el('div', 'g', 'Goal ' + (i + 1) + ': ' + (g.goal || state.goals[i] || '')));
     d.appendChild(el('span', 'chip', labels[v] || v));
     if (g.since_last) d.appendChild(el('div', 'since', 'Since last time: ' + g.since_last));
-    if (g.quote) d.appendChild(el('div', 'quote', '“' + g.quote + '”'));
+    if (g.quote) { var gq = el('div', 'quote', '“' + g.quote + '”'); d.appendChild(gq); jumpAdd({ quote: g.quote, part: 'Goal ' + (i + 1), note: g.reason || '' }, gq); }
     d.appendChild(el('div', 'reason', g.reason || ''));
     var steps = (g.how_to_fix || []).filter(function (x) { return x; });
     if (steps.length) {
@@ -545,7 +590,7 @@ function renderFeedback(box, fb, count) {
   if (rem.length) {
     box.appendChild(el('p', 'hint', 'Find these in your essay and fix them yourself:'));
     var ul = el('ul');
-    rem.forEach(function (t) { ul.appendChild(el('li', null, '“' + t + '”')); });
+    rem.forEach(function (t) { var li = el('li', null, '“' + t + '”'); ul.appendChild(li); jumpAdd({ quote: t, part: 'Grammar' }, li); });
     box.appendChild(ul);
   } else {
     box.appendChild(el('p', null, 'No errors left for this pattern. Nice work!'));
@@ -558,7 +603,7 @@ function renderFeedback(box, fb, count) {
 // ★번호는 Claude 가 낸 순서가 아니라 글 읽는 순서 (문단 → 문단 안 위치). 그래서 문법이 맨 뒤로 밀리지 않음
 function renderMarked(box, anns, essay, extra) {
   box.appendChild(el('h3', null, 'Comments on your essay'));
-  box.appendChild(el('p', 'hint', 'Red = must fix · Yellow = think again · Green = this works. Fix them in your essay on the right.'));
+  box.appendChild(el('p', 'hint', 'Red = must fix · Yellow = think again · Green = this works. Tap a comment to find that part in your essay.'));
   var norm = function (t) { return String(t || '').replace(/[‘’]/g, "'").replace(/[“”]/g, '"'); };
   var paras = String(essay || '').split('\n').map(function (line) {
     var c = /^<center>[\s\S]*<\/center>$/.test(line);
@@ -620,7 +665,7 @@ function renderMarked(box, anns, essay, extra) {
     list.forEach(function (a) {
       if (a._at < 0) return;
       var s = a._at, e = a._at + a._len;
-      var r = { s: s, e: e, open: '<mark class="' + a._k + '">', close: '</mark>', after: '<sup>' + a._n + '</sup>' };
+      var r = { s: s, e: e, open: '<mark class="' + a._k + '" data-n="' + a._n + '">', close: '</mark>', after: '<sup>' + a._n + '</sup>' };
       // 바깥 표시 안에 쏙 들어가면 안쪽 표시로 (예: 문장 표시 안의 문법 실수)
       var outer = null, clash = false;
       rs.forEach(function (o) {
@@ -641,6 +686,12 @@ function renderMarked(box, anns, essay, extra) {
     }
   });
   if (loose.length) { var ul2 = el('ul', 'notes'); loose.forEach(function (a) { ul2.appendChild(noteLi(a)); }); wrap.appendChild(ul2); }
+  // ★표시된 글귀를 눌러도 내 글의 그 자리로
+  wrap.addEventListener('click', function (e) {
+    var m = e.target.closest && e.target.closest('mark[data-n]'); if (!m) return;
+    var n = Number(m.getAttribute('data-n'));
+    for (var k = 0; k < JUMP.list.length; k++) if (JUMP.list[k].n === n) { jumpTo(k); return; }
+  });
   box.appendChild(wrap);
   return { left: left, placed: placed };
 }
@@ -651,6 +702,7 @@ function noteLi(a) {
   var t = el('span', null, (a._at === -1 && a.quote ? '“' + a.quote + '” — ' : '') + (a.note || ''));
   li.appendChild(t);
   if (a.teacher) { var tc = el('span', 'tag tch', '✓ Mr. Cha'); tc.title = 'Your teacher checked this comment.'; li.appendChild(tc); }
+  jumpAdd({ quote: a.quote, n: a._n, part: a.part || '', note: a.note || '' }, li);
   return li;
 }
 
@@ -710,6 +762,7 @@ function limitReset() {
   var lis = document.querySelectorAll('.rules ul li');
   if (lis[0]) lis[0].textContent = 'Wait ' + lim.gapMin + ' minutes between submissions.';
   if (lis[1]) lis[1].textContent = 'Up to ' + lim.perDay + ' submissions a day. Left today: ' + lim.left + '.';
+  var rl = document.getElementById('rulesLine'); if (rl) rl.textContent = rulesText(lim);
   var st = document.getElementById('status');
   if (st && !(document.getElementById('submit') || {}).disabled) { st.className = 'status'; st.textContent = 'Mr. Cha reset your submission limit. You can submit now.'; }
 }
@@ -778,9 +831,12 @@ function render() {
   head.appendChild(right);
   app.appendChild(head);
 
-  var p = el('div', 'prompt');
-  p.appendChild(el('div', 'label', 'Prompt'));
-  p.appendChild(el('div', null, state.prompt));
+  var p = el('div', 'prompt fold');
+  p.appendChild(el('span', 'label', 'Prompt'));
+  var ptx = el('span', 'ptxt', state.prompt); p.appendChild(ptx);
+  var ptg = el('button', 'ptog', 'Show'); ptg.type = 'button';
+  ptg.onclick = function () { var f = p.classList.toggle('fold'); ptg.textContent = f ? 'Show' : 'Hide'; };
+  p.appendChild(ptg);
   app.appendChild(p);
 
   var grid = el('div', 'grid');
@@ -805,7 +861,17 @@ function render() {
   }
 
   var ed = el('section', 'panel editor');
-  ed.appendChild(el('h2', null, 'Your essay'));
+  // ★화상 키보드가 올라와 있을 때만 보이는 줄: 지금 보는 코멘트 + 앞뒤 코멘트로 이동
+  var ks = el('div', 'kstrip'); ks.id = 'kstrip';
+  var kp = el('button', null, '‹'), kn = el('button', null, '›'), kt = el('span', 'kt');
+  kp.type = kn.type = 'button'; kp.title = 'Previous comment'; kn.title = 'Next comment';
+  [kp, kn].forEach(function (b) {        // 눌러도 글에서 커서가 빠지지 않게 (키보드가 내려가지 않게)
+    b.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    b.addEventListener('touchstart', function (e) { e.preventDefault(); b.click(); }, { passive: false });
+  });
+  kp.onclick = function () { jumpStep(-1); }; kn.onclick = function () { jumpStep(1); };
+  ks.appendChild(kp); ks.appendChild(kt); ks.appendChild(kn);
+  ed.appendChild(ks);
   var rb = el('div', 'reply'); rb.id = 'replyBar'; rb.style.display = 'none';
   var rbt = el('div');
   rbt.appendChild(el('div', 'rlabel', 'From Mr. Cha'));
@@ -816,6 +882,7 @@ function render() {
   rb.appendChild(rx);
   ed.appendChild(rb);
   var tools = el('div', 'tools');
+  tools.appendChild(el('h2', null, 'Your essay'));
   [['bold', '<b>B</b>', 'Bold (Ctrl/⌘+B)'], ['italic', '<i>I</i>', 'Italic (Ctrl/⌘+I) — use for book titles'],
    ['underline', '<u>U</u>', 'Underline (Ctrl/⌘+U)'], ['sep'],
    ['justifyCenter', 'Center', 'Center this line (for a title)'], ['justifyLeft', 'Left', 'Back to normal']
@@ -847,7 +914,14 @@ function render() {
   var btns = el('div', 'btns');
   var ask = el('button', 'askbtn'); ask.id = 'askBtn'; ask.type = 'button';
   btns.appendChild(ask); btns.appendChild(btn);
-  bar.appendChild(cnt); bar.appendChild(btns);
+  var barL = el('div', 'left'); barL.appendChild(cnt);
+  var lim = state.limit || {};
+  var closed = !!(state.due && state.due.closed);
+  if (!lim.off && lim.perDay && !state.done && !state.pending && !state.firstPending && !closed) {
+    var rl = el('span', 'rules1', rulesText(lim)); rl.id = 'rulesLine';   // ★제출 규칙은 한 줄로
+    barL.appendChild(rl);
+  }
+  bar.appendChild(barL); bar.appendChild(btns);
   ed.appendChild(bar);
   var ab = el('div', 'askbox'); ab.id = 'askBox'; ab.style.display = 'none';
   var ai = el('input'); ai.id = 'askIn'; ai.maxLength = 200;
@@ -863,19 +937,6 @@ function render() {
   });
   var st = el('div', 'status'); st.id = 'status';
   ed.appendChild(st);
-  var lim = state.limit || {};
-  var closed = !!(state.due && state.due.closed);
-  if (!lim.off && lim.perDay && !state.done && !state.pending && !state.firstPending && !closed) {
-    var rules = el('div', 'rules');
-    rules.appendChild(el('div', 'rt', 'Submission rules'));
-    var ru = el('ul');
-    ru.appendChild(el('li', null, 'Wait ' + lim.gapMin + ' minutes between submissions.' +
-      (lim.nextAt && lim.nextAt > Date.now() ? ' Next submission: ' + new Date(lim.nextAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '.' : '')));
-    ru.appendChild(el('li', null, 'Up to ' + lim.perDay + ' submissions a day. Left today: ' + lim.left + '.'));
-    ru.appendChild(el('li', null, 'Change at least ' + lim.minWords + ' words each time.'));
-    rules.appendChild(ru);
-    ed.appendChild(rules);
-  }
   if (state.pending || state.firstPending) {
     ta.readOnly = true; btn.style.display = 'none';
   } else if (state.olFirst && !state.done && window.MGOutline) {
@@ -953,7 +1014,164 @@ function render() {
     vb.appendChild(el('div', null, '읽기 전용입니다. 이 창은 모니터에 아무것도 보내지 않고, 제출·질문도 할 수 없습니다. 학생 화면과 섞이지 않습니다.'));
     app.insertBefore(vb, app.firstChild);
   }
+  olGridCls();
+  jumpStrip();
+  // 프롬프트가 한 줄에 다 들어가면 Show 버튼은 필요 없음
+  requestAnimationFrame(function () { if (ptx.scrollWidth <= ptx.clientWidth + 1) ptg.style.display = 'none'; });
+  kbdCheck();
 }
+
+// ── ★제출 규칙 한 줄 ──
+function rulesText(lim) {
+  var nx = lim.nextAt && lim.nextAt > Date.now()
+    ? ' (next: ' + new Date(lim.nextAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + ')' : '';
+  return 'Rules: wait ' + lim.gapMin + ' min between submissions' + nx + ' · ' + lim.left + ' of ' + lim.perDay +
+    ' left today · change at least ' + lim.minWords + ' words';
+}
+
+// ── ★코멘트 → 내 글의 그 자리로 ──
+//  코멘트 번호·글귀를 누르면 오른쪽 내 글에서 그 부분을 찾아 화면 가운데로 옮기고 잠깐 노랗게 표시.
+//  학생이 이미 고쳐서 글귀가 없으면 알려 줌. 커서는 옮기지 않음(iPad 에서 키보드가 갑자기 뜨지 않게) —
+//  단, 글을 고치는 중(키보드가 올라와 있음)이면 그 자리로 커서도 옮김.
+var JUMP = { list: [], i: -1 };
+function jumpAdd(item, node) {
+  if (!item || !item.quote) return;
+  item.idx = JUMP.list.length; item.node = node || null;
+  JUMP.list.push(item);
+  if (node) { node.classList.add('jump'); node.addEventListener('click', function () { jumpTo(item.idx); }); }
+}
+function jumpStep(d) {
+  if (!JUMP.list.length) return;
+  var i = JUMP.i < 0 ? (d > 0 ? 0 : JUMP.list.length - 1) : (JUMP.i + d + JUMP.list.length) % JUMP.list.length;
+  jumpTo(i);
+}
+function jumpStrip() {
+  var kt = document.querySelector('#kstrip .kt'); if (!kt) return;
+  var it = JUMP.list[JUMP.i];
+  kt.textContent = it ? (it.n ? it.n + ' · ' : '') + (it.part ? it.part + ' — ' : '') + (it.note || '“' + it.quote + '”')
+                      : JUMP.list.length ? 'Press › to go through your comments one by one.' : 'Your essay';
+  Array.prototype.forEach.call(document.querySelectorAll('#kstrip button'), function (b) { b.style.visibility = JUMP.list.length ? '' : 'hidden'; });
+}
+function jumpFind(ta, quote) {
+  var walker = document.createTreeWalker(ta, NodeFilter.SHOW_TEXT, null), nodes = [], text = '', n;
+  while ((n = walker.nextNode())) { nodes.push({ n: n, at: text.length }); text += n.data; }
+  var norm = function (t) { return String(t || '').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/ /g, ' ').toLowerCase(); };
+  var hay = norm(text), q = norm(quote).trim();
+  if (!q) return null;
+  var tries = [q], s = q.replace(/^["'\s…]+/, '').replace(/["'\s….,;:!?]+$/, '');
+  if (s && s !== q) tries.push(s);
+  var w = (s || q).split(/\s+/);
+  if (w.length > 6) tries.push(w.slice(0, 6).join(' '));
+  if (w.length > 4) tries.push(w.slice(0, 4).join(' '));
+  for (var t = 0; t < tries.length; t++) {
+    var at = hay.indexOf(tries[t]);
+    if (at === -1) continue;
+    var end = at + tries[t].length, r = document.createRange(), set = 0;
+    for (var k = 0; k < nodes.length; k++) {
+      var a = nodes[k].at, b = a + nodes[k].n.data.length;
+      if (!(set & 1) && at >= a && at <= b) { r.setStart(nodes[k].n, at - a); set |= 1; }
+      if ((set & 1) && end >= a && end <= b) { r.setEnd(nodes[k].n, end - a); set |= 2; break; }
+    }
+    if (set === 3) return r;
+  }
+  return null;
+}
+var jumpClear = null;
+function jumpTo(i) {
+  var it = JUMP.list[i], ta = document.getElementById('essay');
+  if (!it || !ta) return;
+  JUMP.i = i; jumpStrip();
+  Array.prototype.forEach.call(document.querySelectorAll('.notes li.on'), function (x) { x.classList.remove('on'); });
+  if (it.node && it.node.tagName === 'LI') it.node.classList.add('on');
+  var r = jumpFind(ta, it.quote);
+  var st = document.getElementById('status');
+  if (!r) {
+    if (st) {
+      st.className = 'status'; st.textContent = 'This part is not in your essay anymore — maybe you already changed it.';
+      clearTimeout(jumpTo.t); jumpTo.t = setTimeout(function () { if (/not in your essay anymore/.test(st.textContent)) st.textContent = ''; }, 5000);
+    }
+    return;
+  }
+  // 그 자리를 글 칸 가운데로
+  var rr = r.getBoundingClientRect(), tr = ta.getBoundingClientRect();
+  if (ta.scrollHeight > ta.clientHeight + 2) {
+    var y = ta.scrollTop + (rr.top - tr.top) - (ta.clientHeight / 2 - rr.height / 2);
+    try { ta.scrollTo({ top: Math.max(0, y), behavior: 'smooth' }); } catch (e) { ta.scrollTop = Math.max(0, y); }
+  } else {                       // 폰처럼 글 칸이 늘어나는 화면: 페이지를 굴림
+    try { window.scrollBy({ top: rr.top - window.innerHeight / 2, behavior: 'smooth' }); } catch (e) { window.scrollBy(0, rr.top - window.innerHeight / 2); }
+  }
+  // 글을 고치는 중이면 커서도 그 자리로
+  if (document.activeElement === ta && !ta.readOnly) {
+    var sel = window.getSelection(), c = r.cloneRange(); c.collapse(true);
+    sel.removeAllRanges(); sel.addRange(c);
+  }
+  // 잠깐 노랗게
+  clearTimeout(jumpClear);
+  Array.prototype.forEach.call(document.querySelectorAll('.jumpbox'), function (x) { x.remove(); });
+  if (window.CSS && CSS.highlights && window.Highlight) {
+    CSS.highlights.set('mgjump', new Highlight(r));
+    jumpClear = setTimeout(function () { CSS.highlights.delete('mgjump'); }, 2800);
+  } else {
+    setTimeout(function () {
+      var boxes = [];
+      Array.prototype.forEach.call(r.getClientRects(), function (q) {
+        var b = el('div', 'jumpbox');
+        b.style.cssText = 'left:' + (q.left + window.scrollX) + 'px;top:' + (q.top + window.scrollY) + 'px;width:' + q.width + 'px;height:' + q.height + 'px';
+        document.body.appendChild(b); boxes.push(b);
+      });
+      jumpClear = setTimeout(function () {
+        boxes.forEach(function (b) { b.style.opacity = '0'; setTimeout(function () { b.remove(); }, 700); });
+      }, 2200);
+    }, 450);
+  }
+}
+
+// ── ★iPad 화상 키보드 ──
+//  글 칸에서 글을 고치는 중에 화상 키보드가 올라와 화면이 크게 줄면, 이름·프롬프트·피드백을 잠시 접고
+//  키보드 위 남은 화면을 전부 글 칸으로. 키보드를 내리거나 글 칸 밖을 누르면 원래대로.
+//  (키보드 케이스를 쓰면 화면이 거의 안 줄어서 이 모드는 켜지지 않음)
+var KBD = { on: false };
+function kbdCheck() {
+  var vv = window.visualViewport, ta = document.getElementById('essay');
+  var full = document.documentElement.clientHeight || window.innerHeight;
+  var on = !!(vv && ta && !ta.readOnly && document.activeElement === ta && vv.height < full * 0.78);
+  var rs = document.documentElement.style;
+  if (on) {
+    rs.setProperty('--vvh', Math.round(vv.height) + 'px');
+    rs.setProperty('--vvt', Math.round(vv.offsetTop) + 'px');
+  }
+  if (on === KBD.on) { if (on) caretIntoView(); return; }
+  KBD.on = on;
+  document.body.classList.toggle('kbd', on);
+  if (on) { jumpStrip(); setTimeout(caretIntoView, 60); }
+  else {
+    rs.removeProperty('--vvh'); rs.removeProperty('--vvt');
+    if (window.innerWidth >= 640) window.scrollTo(0, 0);
+    setTimeout(caretIntoView, 60);
+  }
+}
+// 커서가 있는 줄이 글 칸 안에 보이게 (밖이면 가운데로)
+function caretIntoView() {
+  var ta = document.getElementById('essay'), sel = window.getSelection();
+  if (!ta || document.activeElement !== ta || !sel || !sel.rangeCount) return;
+  var r = sel.getRangeAt(0).cloneRange(); r.collapse(true);
+  var rc = r.getBoundingClientRect();
+  if (!rc || (!rc.height && !rc.top)) {
+    var p = r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentNode;
+    if (!p || !p.getBoundingClientRect) return;
+    rc = p.getBoundingClientRect();
+  }
+  var tr = ta.getBoundingClientRect(), pad = 30;
+  if (rc.top < tr.top + pad || rc.bottom > tr.bottom - pad)
+    ta.scrollTop += (rc.top - tr.top) - (ta.clientHeight / 2 - (rc.height || 20) / 2);
+}
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', kbdCheck);
+  window.visualViewport.addEventListener('scroll', kbdCheck);
+}
+document.addEventListener('focusin', function () { setTimeout(kbdCheck, 250); });
+document.addEventListener('focusout', function () { setTimeout(kbdCheck, 250); });
+window.addEventListener('orientationchange', function () { setTimeout(kbdCheck, 500); });
 
 // ── ★아웃라인 (아웃라인.gs: olRevGet · olSubmit) ──
 //  원서 에세이만. 왼쪽 패널 위 탭으로 '피드백' 과 '내 아웃라인' 을 바꿔 봄.
@@ -976,7 +1194,14 @@ function olLoad() {
 }
 // ★세 칸으로 볼 만큼 넓은 화면인가 (좁으면 지금처럼 탭)
 var lastWide = null;
-function wide3() { return !!(window.MGOutline && state && state.full && window.innerWidth >= 1150); }
+// (iPad·맥북은 두 칸 + 탭. 아주 넓은 모니터에서만 세 칸)
+function wide3() { return !!(window.MGOutline && state && state.full && window.innerWidth >= 1600); }
+// 아웃라인을 고치는 동안: 세 칸이면 가운데를 넓게, 두 칸(탭)이면 왼쪽:내 글 = 1:1
+function olGridCls() {
+  var g = document.querySelector('.grid'); if (!g) return;
+  if (g.classList.contains('three')) g.classList.toggle('oledit', OLR.mode === 'edit');
+  else g.classList.toggle('oledit2', OLR.mode === 'edit' && OLR.tab === 'ol');
+}
 var relayT = null;
 window.addEventListener('resize', function () {
   if (!state || lastWide === null) return;
@@ -1008,7 +1233,7 @@ function olTabs(fbBox) {
   function show() {
     b1.classList.toggle('on', OLR.tab === 'fb'); b2.classList.toggle('on', OLR.tab === 'ol');
     fa.style.display = OLR.tab === 'fb' ? '' : 'none'; oa.style.display = OLR.tab === 'ol' ? '' : 'none';
-    if (OLR.tab === 'ol') drawOutlineTab(oa);
+    if (OLR.tab === 'ol') drawOutlineTab(oa); else olGridCls();
   }
   b1.onclick = function () { OLR.tab = 'fb'; show(); };
   b2.onclick = function () { OLR.tab = 'ol'; show(); };
@@ -1017,8 +1242,7 @@ function olTabs(fbBox) {
 }
 function drawOutlineTab(area) {
   area.innerHTML = '';
-  var g3 = document.querySelector('.grid.three');
-  if (g3) g3.classList.toggle('oledit', OLR.mode === 'edit');
+  olGridCls();
   if (!OLR.loaded) { area.appendChild(el('div', 'hint', OLR.err ? 'Could not load your outline. Refresh the page.' : 'Loading your outline…')); return; }
   if (OLR.mode === 'edit') {
     MGOutline.editor(area, {

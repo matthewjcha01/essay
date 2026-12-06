@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" translate="no" class="notranslate">
 <head>
+<meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script>window.API_URL = "https://script.google.com/macros/s/AKfycbyZVv25-zBxV0-CCebo2sy9l4cRX0QmpOkS1VW5pK2IYeSWTReGFhfjVoPgspVn-uhv-g/exec";</script>
@@ -426,7 +427,7 @@ function htmlToMarkup(root) {
 function escTagChars(t) { return t.replace(/<(\/?(b|i|u|center))>/g, '‹$1›'); }
 function makeEditor(markup) {
   var d = el('div', 'doc');
-  d.id = 'essay'; d.contentEditable = 'true'; d.spellcheck = true;
+  d.id = 'essay'; d.setAttribute('translate', 'no'); d.classList.add('notranslate'); d.contentEditable = 'true'; d.spellcheck = true;
   d.setAttribute('lang', 'en');
   try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch (e) {}
   d.innerHTML = markupToHtml(markup);

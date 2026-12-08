@@ -1056,7 +1056,7 @@ function render() {
   ed.appendChild(ks);
   var rb = el('div', 'reply'); rb.id = 'replyBar'; rb.style.display = 'none';
   var rbt = el('div');
-  rbt.appendChild(el('div', 'rlabel', 'From Mr. Cha'));
+  var rlab = el('div', 'rlabel', 'From Mr. Cha'); rlab.id = 'replyWho'; rbt.appendChild(rlab);
   var rbm = el('div'); rbm.id = 'replyMsg'; rbt.appendChild(rbm);
   rb.appendChild(rbt);
   var rx = el('button', 'rx', '×'); rx.title = 'Close';
@@ -1186,7 +1186,7 @@ function render() {
     if (!ownText(txt) || (dt && dt.files && dt.files.length)) { e.preventDefault(); pasteBlocked(); }
   });
   drawAsk();
-  if (LIVE.lastReply) showReply(LIVE.lastReply, true);
+  if (LIVE.lastReply) showReply(LIVE.lastReply, true, LIVE.lastReplyBy);
   btn.addEventListener('click', submit);
   actBind(ta);
   if (VIEW) {
@@ -1737,7 +1737,7 @@ function liveSend() {
         var fresh = LIVE.replyT > 0 || LIVE.asking || Date.now() - r.reply.t < 10 * 60000;
         LIVE.replyT = r.reply.t;
         try { localStorage.setItem('mg-rep-' + TOKEN, String(r.reply.t)); } catch (e) {}
-        if (fresh) { showReply(r.reply.msg); LIVE.msgRead = r.reply.t; }
+        if (fresh) { showReply(r.reply.msg, false, r.reply.by); LIVE.msgRead = r.reply.t; }
       }
       if (LIVE.msgSent && LIVE.msgSent === LIVE.msgRead) LIVE.msgRead = 0;   // 읽음 전달됨
       // ★선생님이 수업 모니터에서 코멘트 색을 바꿈 → 코멘트·점수만 다시 그림 (쓰던 글은 그대로)
@@ -1826,8 +1826,14 @@ function askSend() {
   liveSend();
   status('Sending your question to Mr. Cha…');
 }
-function showReply(msg, quiet) {
-  LIVE.lastReply = msg;
+function showReply(msg, quiet, by) {
+  // ★Mr. Brown (2026-12-08): 선생님 대신 AI 가 답한 것 — 실시간 답은 by:'brown', 저장된 메시지는 'Mr. Brown: ' 로 시작
+  msg = String(msg || '');
+  var brown = by === 'brown' || /^Mr\. Brown: /.test(msg);
+  msg = msg.replace(/^Mr\. Brown: /, '');
+  LIVE.lastReply = msg; LIVE.lastReplyBy = brown ? 'brown' : '';
+  var who = document.getElementById('replyWho');
+  if (who) who.textContent = brown ? 'From Mr. Brown' : 'From Mr. Cha';
   var bar = document.getElementById('replyBar');
   if (!bar) return;
   document.getElementById('replyMsg').textContent = msg;

@@ -210,6 +210,14 @@
   .askbox input { flex: 1; min-width: 180px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font: inherit; }
   .askbox button { padding: 10px 16px; min-height: 0; }
   .askbox .ghost { background: var(--card); color: var(--muted); border: 1px solid var(--line); }
+  .reflectbox { margin-top: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+  .reflectbox p { margin: 0 0 8px; font-size: 14px; }
+  .reflectbox textarea { width: 100%; box-sizing: border-box; min-height: 80px; border: 1px solid var(--line); border-radius: 10px;
+    padding: 10px 12px; font: inherit; resize: vertical; }
+  .reflectbox .rbtns { display: flex; gap: 8px; margin-top: 8px; justify-content: flex-end; flex-wrap: wrap; }
+  .reflectbox .rbtns button { padding: 10px 16px; min-height: 0; width: auto; }
+  .reflectbox .ghost { background: var(--card); color: var(--muted); border: 1px solid var(--line); }
+  .reflectbox .rmsg { margin-top: 6px; font-size: 14px; color: var(--no); font-weight: 600; }
   .reply { display: flex; gap: 10px; align-items: flex-start; background: var(--mid-bg); border: 1px solid #F0D3A3;
            border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
   .reply .rlabel { font-size: 12px; font-weight: 700; color: var(--mid); text-transform: uppercase; letter-spacing: .05em; }
@@ -1207,8 +1215,10 @@ function render() {
 function rulesText(lim) {
   var nx = lim.nextAt && lim.nextAt > Date.now()
     ? ' (next: ' + new Date(lim.nextAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + ')' : '';
+  var extra = lim.exempt ? ' (incl. ' + lim.extraMax + ' bonus for 75+)'
+    : (lim.extraMax && lim.base && lim.perDay < lim.base + lim.extraMax ? ' · then a short reflection unlocks 1 more (up to ' + lim.extraMax + ')' : '');
   return 'Rules: wait ' + lim.gapMin + ' min between submissions' + nx + ' · ' + lim.left + ' of ' + lim.perDay +
-    ' left today · change at least ' + lim.minWords + ' words';
+    ' left today' + extra + ' · change at least ' + lim.minWords + ' words';
 }
 
 // ── ★코멘트 → 내 글의 그 자리로 ──
@@ -1494,6 +1504,7 @@ function submit() {
     return;
   }
   if (!lim.off && lim.perDay && lim.left === 0) {
+    if (lim.canReflect) { showReflect('You have used all ' + lim.perDay + ' submissions for today.'); return; }
     st.className = 'status err';
     st.textContent = 'You have used all ' + lim.perDay + ' submissions for today. Keep revising. You can submit again tomorrow.';
     return;
@@ -1520,6 +1531,8 @@ function afterSubmit(res, text) {
   if (state.limit && !state.limit.off) {
     state.limit.nextAt = Date.now() + (state.limit.gapMin || 10) * 60000;
     state.limit.left = Math.max(0, (state.limit.left || 1) - 1);
+    var L = state.limit;   // ★다 썼으면 성찰로 1번 더 열 수 있는지
+    L.canReflect = L.left === 0 && !L.exempt && !!L.base && !!L.extraMax && L.perDay < L.base + L.extraMax;
   }
   showSubmitted();
 }
@@ -1587,7 +1600,54 @@ function checkArrived(before, left, done) {
 function submitFailed(text, plain) {
   var btn = document.getElementById('submit'), ta = document.getElementById('essay'), st = document.getElementById('status');
   if (btn) btn.disabled = false; if (ta) ta.readOnly = false;
+  if (/^REFLECT: /.test(text)) {           // ★성찰로 1번 더 열 수 있음
+    text = text.slice(9);
+    if (state.limit) { state.limit.left = 0; state.limit.canReflect = true; }
+    showReflect(text);
+    return;
+  }
   if (st) { st.className = 'status err'; st.textContent = text; }
+}
+
+// ── ★성찰: 하루 횟수를 다 쓰면 "무엇을 왜 고쳤는지" 쓰고 1번 더 ──
+function showReflect(why) {
+  var st = document.getElementById('status');
+  var old = document.getElementById('reflectBox'); if (old) old.remove();
+  var lim = state.limit || {};
+  var box = el('div', 'reflectbox'); box.id = 'reflectBox';
+  box.appendChild(el('p', null, (why ? why + ' ' : '') + 'To unlock one more submission, tell Mr. Cha what you changed and why.'));
+  var tx = el('textarea'); tx.id = 'reflectIn'; tx.maxLength = 1500;
+  tx.placeholder = 'Example: I changed the Explanation in Body 2 because my comment said it only repeated the quote. Now I explain how Ada changes after this moment. (At least ' + (lim.reflectWords || 10) + ' words, in English)';
+  tx.setAttribute('translate', 'no');
+  var msg = el('div', 'rmsg');
+  var bs = el('div', 'rbtns');
+  var go = el('button', null, 'Unlock 1 more submission'); go.type = 'button';
+  var cx = el('button', 'ghost', 'Not now'); cx.type = 'button';
+  bs.appendChild(cx); bs.appendChild(go);
+  box.appendChild(tx); box.appendChild(bs); box.appendChild(msg);
+  if (st && st.parentNode) st.parentNode.insertBefore(box, st.nextSibling);
+  if (st) { st.className = 'status'; st.textContent = ''; }
+  cx.onclick = function () { box.remove(); };
+  go.onclick = function () {
+    var t = tx.value.trim();
+    var n = (t.match(/[A-Za-z][A-Za-z']*/g) || []).length;
+    if (n < (lim.reflectWords || 10)) { msg.textContent = 'Please write a little more (at least ' + (lim.reflectWords || 10) + ' words). Which part did you change, and why?'; return; }
+    var ta = document.getElementById('essay');
+    go.disabled = true; msg.textContent = '';
+    call('revReflect', [TOKEN, t, ta ? ta.value : null], function (res) {
+      go.disabled = false;
+      if (res && res.limit) state.limit = res.limit;
+      box.remove();
+      var rl = document.getElementById('rulesLine'); if (rl) rl.textContent = rulesText(state.limit || {});
+      var s2 = document.getElementById('status');
+      if (s2) { s2.className = 'status'; s2.textContent = 'Thank you! You can submit one more time now.'; }
+    }, function (e) {
+      go.disabled = false;
+      msg.textContent = String(e && e.message || e).replace(/^(LIMIT|CLOSED): /, '') ||
+        'Something went wrong. Try again in a moment.';
+    });
+  };
+  try { tx.focus(); } catch (e) {}
 }
 
 // ── 고친 과정 기록 (선생님 '고친 과정' 화면용) ──

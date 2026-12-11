@@ -931,7 +931,10 @@ function renderFirstPending(box) {
 
 function renderPending(box) {
   var w = el('div', 'waitbox');
-  if (state.closedByTeacher) {
+  if (state.closedByLimit) {
+    w.appendChild(el('div', 'w1', 'You used all your submissions for this essay'));
+    w.appendChild(el('div', 'w2', 'Good effort! Your teacher will finish this essay with you and give you final feedback on the essay you submitted last. Your final feedback will appear in My essays → View feedback.'));
+  } else if (state.closedByTeacher) {
     w.appendChild(el('div', 'w1', 'Your teacher closed this essay'));
     w.appendChild(el('div', 'w2', 'Your teacher will give you final feedback on the essay you submitted last. You cannot change it now. Your final feedback will appear in My essays → View feedback.'));
   } else {
@@ -1217,7 +1220,8 @@ function rulesText(lim) {
     ? ' (next: ' + new Date(lim.nextAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + ')' : '';
   var extra = lim.exempt ? ' (incl. ' + lim.extraMax + ' bonus for 75+)'
     : (lim.extraMax && lim.base && lim.perDay < lim.base + lim.extraMax ? ' · then a short reflection unlocks 1 more (up to ' + lim.extraMax + ')' : '');
-  return 'Rules: wait ' + lim.gapMin + ' min between submissions' + nx + ' · ' + lim.left + ' of ' + lim.perDay +
+  var es = lim.essay && lim.essay.warn ? ' · only ' + lim.essay.left + ' of ' + lim.essay.max + ' left for this essay' : '';
+  return 'Rules: wait ' + lim.gapMin + ' min between submissions' + nx + es + ' · ' + lim.left + ' of ' + lim.perDay +
     ' left today' + extra + ' · ' + (lim.order ? 'fix your ' + lim.order.name + ' first (order: Thesis → Points → Topics → Evidence → Explanation → Connection)'
     : 'change at least ' + lim.minWords + ' words');
 }
@@ -1526,7 +1530,8 @@ function afterSubmit(res, text) {
     if (res.feedback.next_grammar) state.grammar = res.feedback.next_grammar;
   }
   state.score = res.score; state.done = res.done; if (res.passScore) state.passScore = res.passScore; if (res.passLetter) state.passLetter = res.passLetter;
-  state.pending = !!res.pending; state.letter = res.letter || ''; state.teacherNote = ''; state.returned = false;
+  state.pending = !!res.pending; state.letter = res.letter || '';
+  state.closedByTeacher = !!res.closedByTeacher; state.closedByLimit = !!res.closedByLimit;   // ★20번 다 씀 → 자동 마감 state.teacherNote = ''; state.returned = false;
   state.goalReached = !!res.goalReached;                                          // ★v7.0
   ['goalMin', 'goalMax', 'canSetGoal', 'aTrack'].forEach(function (k) { if (k in res) state[k] = res[k]; });
   if (state.limit && !state.limit.off) {
@@ -1546,7 +1551,10 @@ function showSubmitted() {
   fb.scrollTop = 0;
   if (window.innerWidth < 640) fb.scrollIntoView({ behavior: 'smooth', block: 'start' });
   var s2 = document.getElementById('status');
-  if (state.pending) s2.textContent = 'You reached your goal! Your teacher will give you final feedback.';
+  if (state.closedByLimit) s2.textContent = 'You used all your submissions for this essay. Your teacher will give you final feedback.';
+  else if (state.pending) s2.textContent = 'You reached your goal! Your teacher will give you final feedback.';
+  else if (state.limit && state.limit.essay && state.limit.essay.warn && !state.done && !state.goalReached)
+    s2.textContent = 'Submitted! Read the feedback, then keep revising. Only ' + state.limit.essay.left + ' submission' + (state.limit.essay.left === 1 ? '' : 's') + ' left for this essay — make each one count.';
   else if (state.goalReached) s2.textContent = 'You reached your goal! Choose "Keep going" or "Finish here" at the top of your feedback.';
   else if (state.firstPending) s2.textContent = state.firstAuto ? 'Submitted! Your comments will be ready in a few minutes.' : 'Submitted! Your teacher is checking your comments.';
   else if (!state.done) s2.textContent = 'Submitted! Read the feedback, then keep revising.';

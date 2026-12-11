@@ -1218,7 +1218,7 @@ function rulesText(lim) {
   var extra = lim.exempt ? ' (incl. ' + lim.extraMax + ' bonus for 75+)'
     : (lim.extraMax && lim.base && lim.perDay < lim.base + lim.extraMax ? ' · then a short reflection unlocks 1 more (up to ' + lim.extraMax + ')' : '');
   return 'Rules: wait ' + lim.gapMin + ' min between submissions' + nx + ' · ' + lim.left + ' of ' + lim.perDay +
-    ' left today' + extra + ' · ' + (lim.fix ? 'fix at least ' + lim.fix.need + ' of your ' + lim.fix.total + ' red/yellow comments'
+    ' left today' + extra + ' · ' + (lim.order ? 'fix your ' + lim.order.name + ' first (order: Thesis → Points → Topics → Evidence → Explanation → Connection)'
     : 'change at least ' + lim.minWords + ' words');
 }
 

@@ -161,6 +161,13 @@
   .doc p { margin: 0; text-indent: .5in; min-height: 1.6em; }
   /* ★제출 규칙: 제출 버튼 옆 한 줄 */
   .rules1 { font-size: 12.5px; color: var(--muted); line-height: 1.4; }
+  .prio { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 6px 0 8px; font-size: 13px; color: var(--muted); }
+  .prio .pl { font-weight: 700; margin-right: 4px; color: var(--ink, #222); }
+  .prio .ps { padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); white-space: nowrap; }
+  .prio .ps.done { color: #2e7d32; border-color: #c8e6c9; background: #f1f8f1; }
+  .prio .ps.now { color: #fff; background: #1a5490; border-color: #1a5490; font-weight: 700; }
+  .prio .ar { opacity: .6; }
+  body.kbd .prio { display: none; }
   .bar .left { display: flex; flex-direction: column; gap: 2px; flex: 1 1 240px; }
   .bar .count { white-space: nowrap; }
   /* ★iPad 화상 키보드가 올라와 있는 동안: 키보드 위 남은 화면을 내 글이 전부 씀 */
@@ -1092,6 +1099,7 @@ function render() {
     tools.appendChild(b);
   });
   ed.appendChild(tools);
+  var pr = prioStrip(); if (pr) ed.appendChild(pr);     // ★고치는 순서 안내
   var ta = makeEditor(state.essay);
   ed.appendChild(ta);
   function refreshTools() {
@@ -1214,6 +1222,23 @@ function render() {
   kbdCheck();
 }
 
+// ── ★고치는 순서 안내 (원서 에세이) — 지금 단계는 파랑, 지난 단계는 ✓ ──
+function prioStrip() {
+  var lim = state.limit || {};
+  if (!state.full || lim.off || state.done || state.pending || state.firstPending) return null;
+  var steps = ['Thesis', 'Points', 'Topic (Body)', 'Example', 'Explanation', 'Connection', 'the rest'];
+  var now = lim.order && lim.order.level ? lim.order.level : 7;   // 순서 단계가 모두 초록이면 'the rest'
+  var box = el('div', 'prio'); box.id = 'prioStrip';
+  box.appendChild(el('span', 'pl', 'Revise priority:'));
+  steps.forEach(function (name, i) {
+    var n = i + 1;
+    if (i) box.appendChild(el('span', 'ar', '→'));
+    box.appendChild(el('span', 'ps' + (n < now ? ' done' : n === now ? ' now' : ''), (n < now ? '✓ ' : '') + name));
+  });
+  box.title = 'Fix the blue step first. When you fix it, you can fix other parts in the same submission.';
+  return box;
+}
+
 // ── ★제출 규칙 한 줄 ──
 function rulesText(lim) {
   var nx = lim.nextAt && lim.nextAt > Date.now()
@@ -1222,7 +1247,7 @@ function rulesText(lim) {
     : (lim.extraMax && lim.base && lim.perDay < lim.base + lim.extraMax ? ' · then a short reflection unlocks 1 more (up to ' + lim.extraMax + ')' : '');
   var es = lim.essay && lim.essay.warn ? ' · only ' + lim.essay.left + ' of ' + lim.essay.max + ' left for this essay' : '';
   return 'Rules: wait ' + lim.gapMin + ' min between submissions' + nx + es + ' · ' + lim.left + ' of ' + lim.perDay +
-    ' left today' + extra + ' · ' + (lim.order ? 'fix your ' + lim.order.name + ' first (order: Thesis → Points → Topics → Evidence → Explanation → Connection)'
+    ' left today' + extra + ' · ' + (lim.order ? 'fix your ' + lim.order.name + ' first'
     : 'change at least ' + lim.minWords + ' words');
 }
 

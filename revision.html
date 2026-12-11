@@ -1218,7 +1218,8 @@ function rulesText(lim) {
   var extra = lim.exempt ? ' (incl. ' + lim.extraMax + ' bonus for 75+)'
     : (lim.extraMax && lim.base && lim.perDay < lim.base + lim.extraMax ? ' · then a short reflection unlocks 1 more (up to ' + lim.extraMax + ')' : '');
   return 'Rules: wait ' + lim.gapMin + ' min between submissions' + nx + ' · ' + lim.left + ' of ' + lim.perDay +
-    ' left today' + extra + ' · change at least ' + lim.minWords + ' words';
+    ' left today' + extra + ' · ' + (lim.fix ? 'fix at least ' + lim.fix.need + ' of your ' + lim.fix.total + ' red/yellow comments'
+    : 'change at least ' + lim.minWords + ' words');
 }
 
 // ── ★코멘트 → 내 글의 그 자리로 ──
@@ -1534,6 +1535,7 @@ function afterSubmit(res, text) {
     var L = state.limit;   // ★다 썼으면 성찰로 1번 더 열 수 있는지
     L.canReflect = L.left === 0 && !L.exempt && !!L.base && !!L.extraMax && L.perDay < L.base + L.extraMax;
   }
+  if (res.limit) state.limit = res.limit;   // ★서버가 보낸 새 규칙 (고칠 코멘트 수 등)
   showSubmitted();
 }
 function showSubmitted() {

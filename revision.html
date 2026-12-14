@@ -118,6 +118,18 @@
   .reason { color: var(--ink); }
   .before { color: var(--muted); }
   .after { font-weight: 600; }
+  .order { border: 1px solid var(--line, #ddd); border-radius: 10px; padding: 10px 14px; margin: 10px 0 14px; }
+  .order .ot { font-weight: 700; margin-bottom: 4px; }
+  .order .os { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .order ol { list-style: none; padding: 0; margin: 0; }
+  .order li { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 6px; font-size: 14px; }
+  .order li .on { width: 20px; text-align: center; font-weight: 700; color: var(--muted); }
+  .order li .cnt { margin-left: auto; font-size: 13px; color: var(--muted); }
+  .order li.o-done { color: var(--muted); }
+  .order li.o-done .cnt { color: var(--ok); }
+  .order li.o-open { cursor: pointer; }
+  .order li.o-now { background: var(--accent-soft); font-weight: 700; }
+  .order li.o-now .cnt { color: inherit; }
   .last { background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; font-weight: 600; }
   ul { margin: 6px 0 0; padding-left: 20px; }
   .hint { color: var(--muted); font-size: 14px; }
@@ -799,8 +811,6 @@ function renderFeedback(box, fb, count) {
 //   → { left: [못 찾은 글귀], placed: 글 안에 놓은 개수 }
 // ★번호는 Claude 가 낸 순서가 아니라 글 읽는 순서 (문단 → 문단 안 위치). 그래서 문법이 맨 뒤로 밀리지 않음
 function renderMarked(box, anns, essay, extra) {
-  box.appendChild(el('h3', null, 'Comments on your essay'));
-  box.appendChild(el('p', 'hint', 'Red = must fix · Yellow = think again · Green = this works. Tap a comment to find that part in your essay.'));
   var norm = function (t) { return String(t || '').replace(/[‘’]/g, "'").replace(/[“”]/g, '"'); };
   var paras = String(essay || '').split('\n').map(function (line) {
     var c = /^<center>[\s\S]*<\/center>$/.test(line);
@@ -854,6 +864,9 @@ function renderMarked(box, anns, essay, extra) {
     }).forEach(function (a) { a._n = ++num; });
   });
   loose.forEach(function (a) { a._n = ++num; });
+  box.appendChild(el('h3', null, 'Comments on your essay'));
+  orderPanel(box, all);
+  box.appendChild(el('p', 'hint', 'Red = must fix · Yellow = think again · Green = this works. Tap a comment to find that part in your essay.'));
 
   var wrap = el('div', 'marked');
   real.forEach(function (i) {
@@ -892,10 +905,43 @@ function renderMarked(box, anns, essay, extra) {
   box.appendChild(wrap);
   return { left: left, placed: placed };
 }
+// 고치는 순서 (Matthew 첨삭 순서): Thesis → Points → Topic → Example → Explanation → Connection → 나머지
+var ORDER = ['Thesis', 'Points', 'Topic', 'Example', 'Explanation', 'Connection'];
+function orderStep(part) {
+  var i = ORDER.indexOf(String(part || '').trim());
+  return i < 0 ? ORDER.length + 1 : i + 1;
+}
+function orderPanel(box, all) {
+  var names = ORDER.concat(['Everything else']);
+  var cnt = names.map(function () { return 0; });
+  all.forEach(function (a) { if (a._k !== 'good') cnt[orderStep(a.part) - 1]++; });
+  var first = -1;
+  for (var k = 0; k < cnt.length; k++) if (cnt[k]) { first = k; break; }
+  var d = el('div', 'order');
+  d.appendChild(el('div', 'ot', 'Fix in this order'));
+  d.appendChild(el('div', 'os', first < 0
+    ? 'Nothing left to fix. Nice work!'
+    : 'Work on the first step that still has comments. Move down only when it is fixed.'));
+  var ol = el('ol');
+  names.forEach(function (nm, k) {
+    var li = el('li', cnt[k] ? (k === first ? 'o-open o-now' : 'o-open') : 'o-done');
+    li.appendChild(el('span', 'on', String(k + 1)));
+    li.appendChild(el('span', null, nm));
+    li.appendChild(el('span', 'cnt', cnt[k] ? (k === first ? 'Start here · ' : '') + cnt[k] + (cnt[k] === 1 ? ' comment' : ' comments') : '✓'));
+    if (cnt[k]) li.addEventListener('click', function () {
+      var ns = all.filter(function (a) { return a._k !== 'good' && orderStep(a.part) === k + 1; })
+        .map(function (a) { return a._n; }).sort(function (x, y) { return x - y; });
+      for (var j = 0; j < JUMP.list.length; j++) if (JUMP.list[j].n === ns[0]) { jumpTo(j); return; }
+    });
+    ol.appendChild(li);
+  });
+  d.appendChild(ol);
+  box.appendChild(d);
+}
 function noteLi(a) {
   var li = el('li');
   li.appendChild(el('span', 'n', String(a._n)));
-  li.appendChild(el('span', 'tag ' + a._k, (a.part || '') + (a._k === 'fix' ? ' · fix' : a._k === 'good' ? ' · good' : ' · check')));
+  li.appendChild(el('span', 'tag ' + a._k, (a._k === 'good' ? '' : 'Step ' + orderStep(a.part) + ' · ') + (a.part || '') + (a._k === 'fix' ? ' · fix' : a._k === 'good' ? ' · good' : ' · check')));
   var t = el('span', null, (a._at === -1 && a.quote ? '“' + a.quote + '” — ' : '') + (a.note || ''));
   li.appendChild(t);
   if (a.teacher) { var tc = el('span', 'tag tch', '✓ Mr. Cha'); tc.title = 'Your teacher checked this comment.'; li.appendChild(tc); }

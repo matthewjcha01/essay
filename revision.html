@@ -864,6 +864,13 @@ function renderMarked(box, anns, essay, extra) {
     }).forEach(function (a) { a._n = ++num; });
   });
   loose.forEach(function (a) { a._n = ++num; });
+  // 결론 문단 = Restatement·Significance 가 달린 문단 (없으면 마지막 문단). 결론의 Explanation(R.E.S.의 E)은 본론 Explanation 이 아님 → 마지막 단계
+  var conclPara = 0;
+  all.forEach(function (a) { if (/^(Restatement|Significance)$/.test(String(a.part || '').trim())) conclPara = Math.max(conclPara, Number(a.para) || 0); });
+  if (!conclPara) conclPara = real.length;
+  all.forEach(function (a) {
+    a._step = (String(a.part || '').trim() === 'Explanation' && (Number(a.para) || 0) === conclPara) ? ORDER.length + 1 : orderStep(a.part);
+  });
   box.appendChild(el('h3', null, 'Comments on your essay'));
   orderPanel(box, all);
   box.appendChild(el('p', 'hint', 'Red = must fix · Yellow = think again · Green = this works. Tap a comment to find that part in your essay.'));
@@ -914,7 +921,7 @@ function orderStep(part) {
 function orderPanel(box, all) {
   var names = ORDER.concat(['Everything else']);
   var cnt = names.map(function () { return 0; });
-  all.forEach(function (a) { if (a._k !== 'good') cnt[orderStep(a.part) - 1]++; });
+  all.forEach(function (a) { if (a._k !== 'good') cnt[a._step - 1]++; });
   var first = -1;
   for (var k = 0; k < cnt.length; k++) if (cnt[k]) { first = k; break; }
   var d = el('div', 'order');
@@ -929,7 +936,7 @@ function orderPanel(box, all) {
     li.appendChild(el('span', null, nm));
     li.appendChild(el('span', 'cnt', cnt[k] ? (k === first ? 'Start here · ' : '') + cnt[k] + (cnt[k] === 1 ? ' comment' : ' comments') : '✓'));
     if (cnt[k]) li.addEventListener('click', function () {
-      var ns = all.filter(function (a) { return a._k !== 'good' && orderStep(a.part) === k + 1; })
+      var ns = all.filter(function (a) { return a._k !== 'good' && a._step === k + 1; })
         .map(function (a) { return a._n; }).sort(function (x, y) { return x - y; });
       for (var j = 0; j < JUMP.list.length; j++) if (JUMP.list[j].n === ns[0]) { jumpTo(j); return; }
     });
@@ -941,7 +948,7 @@ function orderPanel(box, all) {
 function noteLi(a) {
   var li = el('li');
   li.appendChild(el('span', 'n', String(a._n)));
-  li.appendChild(el('span', 'tag ' + a._k, (a._k === 'good' ? '' : 'Step ' + orderStep(a.part) + ' · ') + (a.part || '') + (a._k === 'fix' ? ' · fix' : a._k === 'good' ? ' · good' : ' · check')));
+  li.appendChild(el('span', 'tag ' + a._k, (a._k === 'good' ? '' : 'Step ' + (a._step || orderStep(a.part)) + ' · ') + (a.part || '') + (a._k === 'fix' ? ' · fix' : a._k === 'good' ? ' · good' : ' · check')));
   var t = el('span', null, (a._at === -1 && a.quote ? '“' + a.quote + '” — ' : '') + (a.note || ''));
   li.appendChild(t);
   if (a.teacher) { var tc = el('span', 'tag tch', '✓ Mr. Cha'); tc.title = 'Your teacher checked this comment.'; li.appendChild(tc); }

@@ -1369,9 +1369,25 @@ function startOn(k) {
     window.addEventListener('scroll', f, true); window.addEventListener('resize', f);
   }
 }
+// ★지금 단계를 바꾸기 전에는 제출 버튼 잠금 (Matthew 12/16). 다른 이유(제출 중 등)로 잠근 건 건드리지 않음
+function submitLock(k) {
+  var btn = document.getElementById('submit'); if (!btn) return;
+  var lock = !!(k && !k.fixed);
+  if (lock) {
+    if (!btn.disabled || btn.getAttribute('data-steplock')) {
+      btn.disabled = true; btn.setAttribute('data-steplock', '1');
+      btn.textContent = 'First change your ' + k.name;
+      btn.title = 'Change the sentence marked "Start here". Then this button turns on.';
+    }
+  } else if (btn.getAttribute('data-steplock')) {
+    btn.removeAttribute('data-steplock'); btn.disabled = false; btn.title = '';
+    btn.textContent = 'Submit & get feedback';
+  }
+}
 function nowStepDraw() {
-  var box = document.getElementById('nowStep'); if (!box) { startOff(); return; }
+  var box = document.getElementById('nowStep'); if (!box) { startOff(); submitLock(null); return; }
   var k = nowStep();
+  submitLock(k);
   if (!k || k.fixed || document.getElementById('essay').readOnly) startOff(); else startOn(k);
   if (!k) { box.style.display = 'none'; return; }
   box.style.display = ''; box.innerHTML = '';

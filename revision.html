@@ -1428,15 +1428,39 @@ function prioStrip() {
 //    안 바꿨으면 서버에 보내기 전에 여기서 안내 (거절이 반복되지 않게). 판정은 대략 — 최종 판정은 서버.
 var STEP_WHY = { 1: 'Your Points, body and conclusion all come from your Thesis.', 2: 'Each body paragraph comes from one of your Points.',
   3: 'Your Example and Explanation must prove this Topic.', 4: 'Your Explanation explains this Example.', 5: 'Your Connection comes from this Explanation.', 6: '' };
+// ★v8.8 서버(리비젼.gs 고정글_ · 고정문장들_ · 걸친문장들_)와 같은 문장 나누기
+function fixText(t) {
+  return String(t || '').replace(/<\/?(b|i|u|center)>/g, '').replace(/&nbsp;/g, ' ').replace(/\u00a0/g, ' ').replace(/[‘’]/g, "'").replace(/[“”]/g, '"')
+    .replace(/[ \t]+/g, ' ');
+}
+function fixParas(t) { return fixText(t).split('\n').map(function (x) { return x.trim(); }).filter(function (x) { return x; }); }
+function fixSents(p) { return (p.match(/[^.!?]+[.!?]+["')]*|[^.!?]+$/g) || [p]).map(function (x) { return x.trim(); }).filter(function (x) { return x; }); }
+function spanSentences(paras, q) {
+  q = fixText(q).trim(); if (q.length < 6) return null;
+  for (var i = 0; i < paras.length; i++) {
+    var P = paras[i], st = P.indexOf(q); if (st === -1) continue;
+    var en = st + q.length, out = [], pos = 0;
+    fixSents(P).forEach(function (x) { var j = P.indexOf(x, pos); if (j === -1) return; pos = j + x.length; if (j < en && j + x.length > st) out.push(x); });
+    return out.length ? out : [q];
+  }
+  return null;
+}
 function nowStep() {
   var lim = state.limit || {};
   if (!state.full || lim.off || !lim.order || state.done || state.pending || state.firstPending) return null;
   var lv = lim.order.level, list = STEP_ANNS.filter(function (a) { return a.s === lv && a.q; });
   if (!list.length) return null;
   var ta = document.getElementById('essay'); if (!ta) return null;
-  var norm = function (t) { return String(t).replace(/\s+/g, ' ').trim().toLowerCase(); };
-  var now = norm(ta.innerText || ta.value || '');
-  return { name: lim.order.name, lv: lv, list: list, fixed: list.some(function (a) { return now.indexOf(norm(a.q)) < 0; }) };
+  // ★v8.8 (2026-12-16 Amelia "I changed my topic but the button says I can't") 서버 순서검사_ 와 같은 기준:
+  //   코멘트 문구가 아니라 그 문구가 걸친 '문장 전체'가 바뀌었는지 본다 (문장 끝에 말을 덧붙여도 고친 것)
+  var now = fixText(ta.value != null && ta.value !== '' ? ta.value : (ta.innerText || ''));
+  var paras = fixParas(state.essay || '');
+  var fixed = list.some(function (a) {
+    var ss = spanSentences(paras, a.q);
+    if (!ss) return now.indexOf(fixText(a.q).trim()) < 0;
+    return ss.some(function (x) { return now.indexOf(x) === -1; });
+  });
+  return { name: lim.order.name, lv: lv, list: list, fixed: fixed };
 }
 function nowStepJump(k) {
   for (var j = 0; j < JUMP.list.length; j++) if (JUMP.list[j].n === k.list[0].n) { jumpTo(j); return; }

@@ -73,6 +73,7 @@
   .frep .fbox b { display: block; font-size: 22px; }
   .frep .fbox.me { background: #fdecea; } .frep .fbox.goal { background: #EAF3DE; }
   .frep .farea { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: 14px; color: #333; margin-top: 8px; }
+  .frep .ftime { grid-template-columns: auto 1fr; } .frep .ftime span:nth-child(even) { text-align: right; }
   .frep .freason { border-left: 4px solid #d85a30; background: #fcefe9; border-radius: 6px; padding: 8px 10px; margin: 6px 0; }
   .frep .fjob { border: 2px solid #2D5A0E; background: #EAF3DE; border-radius: 10px; padding: 12px; font-weight: 600; color: #1f3d09; }
   .frep ul.fstd { list-style: none; padding: 0; margin: 0; }
@@ -1050,17 +1051,21 @@ function finalReportEl(r) {
   var b2 = el('div', 'fbox goal'); b2.appendChild(el('span', '', 'Our standard')); b2.appendChild(el('b', '', r.target + (r.targetLetter ? ' (' + r.targetLetter + ')' : ''))); sc.appendChild(b2);
   if (r.classAvg) { var b3 = el('div', 'fbox'); b3.appendChild(el('span', '', 'Your class average')); b3.appendChild(el('b', '', String(r.classAvg.avg))); sc.appendChild(b3); }
   d.appendChild(sc);
-  if (r.time) {   // ★v8.5 이 에세이에 들인 시간
+  if (r.time) {   // ★v8.5 · v8.6 이 에세이에 들인 시간 — '페이지에 있던 시간'과 '그중 입력·삭제한 시간'을 같이
     var t = r.time, mm = function (m) { m = Math.round(m || 0); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; };
-    d.appendChild(el('div', 'fsec', 'Time you put into this essay'));
-    var tg = el('div', 'farea');
-    if (t.write != null) { tg.appendChild(el('span', '', 'Writing Draft 1')); tg.appendChild(el('span', '', mm(t.write))); }
-    tg.appendChild(el('span', '', 'Revising' + (t.days ? ' (on ' + t.days + (t.days === 1 ? ' day)' : ' days)') : ''))); tg.appendChild(el('span', '', mm(t.revise)));
-    if (t.chat) { tg.appendChild(el('span', '', 'Messages to Mr. Brown')); tg.appendChild(el('span', '', String(t.chat))); }
-    var tb = el('span', ''); tb.appendChild(el('b', '', 'Total working time')); tg.appendChild(tb);
-    var tv = el('span', ''); tv.appendChild(el('b', '', mm(t.total))); tg.appendChild(tv);
+    d.appendChild(el('div', 'fsec', 'Time you spent on this essay'));
+    var ts = el('div', 'fscore');
+    var t1 = el('div', 'fbox'); t1.appendChild(el('span', '', 'On the essay pages')); t1.appendChild(el('b', '', mm(t.page))); ts.appendChild(t1);
+    var t2 = el('div', 'fbox'); t2.appendChild(el('span', '', 'Typing and editing')); t2.appendChild(el('b', '', mm(t.active))); ts.appendChild(t2);
+    d.appendChild(ts);
+    var tg = el('div', 'farea ftime');
+    var row2 = function (a, b) { tg.appendChild(el('span', '', a)); tg.appendChild(el('span', '', b)); };
+    if (t.writePage != null || t.writeActive != null) row2('Writing Draft 1', mm(t.writePage != null ? t.writePage : t.writeActive) + ' · ' + mm(t.writeActive) + ' typing');
+    row2('Revising', mm(Math.max(t.revisePage || 0, t.reviseActive || 0)) + ' · ' + mm(t.reviseActive) + ' editing');
+    if (t.days) row2('Days worked', String(t.days));
+    if (t.chat) row2('Talks with Mr. Brown', t.chat + ' messages');
     d.appendChild(tg);
-    d.appendChild(el('p', 'hint', 'Working time counts only the minutes you were actually typing or editing.'));
+    d.appendChild(el('p', 'hint', '“Typing and editing” counts only the minutes when you were writing or deleting words. Reading the book, planning, and thinking away from the screen are not counted here, but they are part of the work too.'));
   }
   if (r.areas && r.areas.length) {
     d.appendChild(el('div', 'fsec', 'Score by part'));

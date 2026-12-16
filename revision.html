@@ -180,6 +180,27 @@
     background: #f59f00; color: #fff; font: 700 12px/1 system-ui, sans-serif; padding: 4px 8px; border-radius: 999px;
     box-shadow: 0 0 0 0 rgba(245,159,0,.6); animation: mgpulse 1.4s ease-out infinite; white-space: nowrap; }
   @keyframes mgpulse { 0% { box-shadow: 0 0 0 0 rgba(245,159,0,.6); } 70% { box-shadow: 0 0 0 9px rgba(245,159,0,0); } 100% { box-shadow: 0 0 0 0 rgba(245,159,0,0); } }
+  /* ★v8.0 대화 리비전 (Mr. Brown 채팅) */
+  .chat { display: flex; flex-direction: column; gap: 10px; }
+  .chat .drafts { display: flex; gap: 6px; flex-wrap: wrap; font-size: 13px; }
+  .chat .drafts span { padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--muted); }
+  .chat .drafts span.done { background: #edf9f0; border-color: #8fd19e; color: #1e6b34; }
+  .chat .drafts span.now { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+  .chat .prog { font-size: 13px; color: var(--muted); }
+  .chat .prog b { color: var(--ink); }
+  .chat .log { display: flex; flex-direction: column; gap: 8px; max-height: 58vh; overflow-y: auto; padding: 4px 2px; }
+  .chat .msg { max-width: 92%; padding: 9px 12px; border-radius: 14px; white-space: pre-wrap; font-size: 15px; line-height: 1.5; }
+  .chat .msg.b { align-self: flex-start; background: var(--card); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+  .chat .msg.b .who { display: block; font-size: 11px; font-weight: 700; color: var(--accent); letter-spacing: .05em; text-transform: uppercase; margin-bottom: 2px; }
+  .chat .msg.s { align-self: flex-end; background: #e8f1ec; border-bottom-right-radius: 4px; }
+  .chat .typing { align-self: flex-start; color: var(--muted); font-size: 13px; }
+  .chat .inrow { display: flex; gap: 8px; align-items: flex-end; }
+  .chat .inrow textarea { flex: 1; min-height: 46px; max-height: 140px; resize: vertical; font: inherit; font-size: 15px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; }
+  .chat .inrow button { width: auto; flex: none; }
+  .chat .tip { font-size: 12.5px; color: var(--muted); }
+  .chatlock { position: fixed; inset: 0; z-index: 50; background: rgba(30,40,35,.72); display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .chatlock .box { background: #fff; border-radius: 16px; padding: 22px 24px; max-width: 460px; text-align: center; line-height: 1.5; }
+  .chatlock .big { font-size: 34px; font-weight: 800; margin: 8px 0; color: var(--accent); }
   .nowstep { margin: 0 0 8px; padding: 8px 10px; border-radius: 8px; font-size: 13.5px; line-height: 1.45; border: 1px solid #f0c36d; background: #fff8e6; }
   .nowstep.ok { border-color: #8fd19e; background: #edf9f0; }
   .nowstep b { font-weight: 700; } .nowstep .why { display: block; color: var(--muted); font-size: 12.5px; margin-top: 3px; }
@@ -1113,6 +1134,7 @@ function render() {
   var fbArea = olTabs(fbBox);   // ★원서 에세이: 피드백 | 내 아웃라인 탭 (넓은 화면은 탭 없이 가운데 칸)
   fbArea.setAttribute('data-fbarea', '1');   // ★선생님이 색을 바꾸면 이 칸만 다시 그림
   if (state.pending) renderPending(fbArea);
+  else if (state.chat && state.full && !state.firstPending && !state.done) renderChat(fbArea);   // ★v8.0 Mr. Brown 채팅
   else if (state.firstPending) renderFirstPending(fbArea);
   else if (state.feedback) renderFeedback(fbArea, state.feedback, state.count);
   else renderGoalsOnly(fbArea, state.goals);
@@ -1244,6 +1266,7 @@ function render() {
     clearTimeout(nowStepDraw.t); nowStepDraw.t = setTimeout(nowStepDraw, 400);
   });
   setTimeout(nowStepDraw, 0);
+  if (state.chat) setTimeout(chatSubmitLock, 0);
   // 붙여넣기 · 끌어넣기: 이 페이지에 이미 있는 글(자기 에세이 · 제출한 글 · 프롬프트)만 허용 — 문장 옮기기용.
   //  바깥 글(다른 사이트 · 번역기 · AI)은 막고, 시도 횟수만 모니터에 보냄 (붙여넣으려던 내용은 저장 안 함)
   function ownText(raw) {
@@ -1297,6 +1320,7 @@ function render() {
 // ── ★고치는 순서 안내 (원서 에세이) — 지금 단계는 파랑, 지난 단계는 ✓ ──
 function prioStrip() {
   var lim = state.limit || {};
+  if (state.chat) return null;     // ★v8.0 순서는 Mr. Brown 이 이끎
   if (!state.full || lim.off || state.done || state.pending || state.firstPending) return null;
   var steps = ['Thesis', 'Points', 'Topic (Body)', 'Example', 'Explanation', 'Connection', 'the rest'];
   var now = lim.order && lim.order.level ? lim.order.level : 7;   // 순서 단계가 모두 초록이면 'the rest'
@@ -1405,8 +1429,139 @@ function nowStepDraw() {
     'After you change it, you can fix other parts in the same submission.'));
 }
 
+// ── ★v8.0 대화 리비전: 색칠·코멘트 대신 Mr. Brown 이 고치는 순서대로 질문으로 이끎. 큰 틀이 통과돼야 제출 ──
+var CHAT = { st: null, busy: false, tick: null, history: [] };
+function renderChat(box) {
+  JUMP.list = []; JUMP.i = -1; STEP_ANNS = [];
+  var w = el('div', 'chat'); w.id = 'chatBox';
+  w.appendChild(el('h2', null, 'Revise with Mr. Brown'));
+  var dr = el('div', 'drafts'); dr.id = 'chatDrafts'; w.appendChild(dr);
+  if (state.score != null) {
+    var sc = el('div', 'prog');
+    sc.innerHTML = 'Your last draft: <b>' + state.score + (state.letter ? ' (' + state.letter + ')' : '') + '</b> · Goal: ' + (state.passScore || 80);
+    w.appendChild(sc);
+  }
+  var pg = el('div', 'prog'); pg.id = 'chatProg'; w.appendChild(pg);
+  var log = el('div', 'log'); log.id = 'chatLog'; w.appendChild(log);
+  var row = el('div', 'inrow');
+  var ti = el('textarea'); ti.id = 'chatIn'; ti.maxLength = 1200;
+  ti.placeholder = 'Answer Mr. Brown here… (Enter = send, Shift+Enter = new line)';
+  var sb = el('button', null, 'Send'); sb.type = 'button'; sb.id = 'chatSend';
+  sb.onclick = chatSend;
+  ti.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); chatSend(); } });
+  row.appendChild(ti); row.appendChild(sb); w.appendChild(row);
+  w.appendChild(el('div', 'tip', 'Fix your essay on the right while you talk. When you change something, tell Mr. Brown — he reads your essay as it is now.'));
+  box.appendChild(w);
+  chatDrafts(dr);
+  setTimeout(function () { (CHAT.history || []).forEach(chatAdd); coachCall('__open__'); }, 0);
+}
+function chatDrafts(dr) {
+  dr = dr || document.getElementById('chatDrafts'); if (!dr) return;
+  var used = state.count || 0;          // 고쳐서 낸 횟수 (Draft 1 = 처음 글)
+  dr.innerHTML = '';
+  ['Draft 1', 'Draft 2', 'Final Draft'].forEach(function (n, i) {
+    dr.appendChild(el('span', i <= used ? 'done' : (i === used + 1 ? 'now' : ''), (i <= used ? '✓ ' : '') + n));
+  });
+}
+function chatAdd(m) {
+  var log = document.getElementById('chatLog'); if (!log) return;
+  var d = el('div', 'msg ' + (m.r === 's' ? 's' : 'b'));
+  if (m.r !== 's') d.appendChild(el('span', 'who', 'Mr. Brown'));
+  d.appendChild(document.createTextNode(m.t));
+  var t = document.getElementById('chatTyping');
+  if (t) log.insertBefore(d, t); else log.appendChild(d);
+  log.scrollTop = log.scrollHeight;
+}
+function chatTyping(on) {
+  var log = document.getElementById('chatLog'); if (!log) return;
+  var t = document.getElementById('chatTyping');
+  if (on && !t) { t = el('div', 'typing', 'Mr. Brown is reading your essay…'); t.id = 'chatTyping'; log.appendChild(t); log.scrollTop = log.scrollHeight; }
+  if (!on && t) t.remove();
+  var sb = document.getElementById('chatSend'); if (sb) sb.disabled = !!on;
+}
+function chatSend() {
+  var ti = document.getElementById('chatIn'); if (!ti || CHAT.busy) return;
+  var t = ti.value.trim(); if (!t) return;
+  ti.value = '';
+  var m = { r: 's', t: t }; chatAdd(m); CHAT.history.push(m);
+  coachCall(t);
+}
+function coachCall(msg) {
+  if (CHAT.busy) return;
+  CHAT.busy = true; chatTyping(true);
+  var ta = document.getElementById('essay');
+  call('revCoach', [TOKEN, msg, ta ? ta.value : state.essay], function (r) {
+    CHAT.busy = false; chatTyping(false);
+    if (!r) return;
+    if (r.wait) { chatAdd({ r: 'b', t: 'Your teacher is still getting your comments ready. Mr. Brown will be here soon.' }); return; }
+    if (msg === '__open__') {              // 열 때는 서버의 대화 전체로 다시 그림
+      var log = document.getElementById('chatLog'); if (log) log.innerHTML = '';
+      CHAT.history = [];
+    }
+    (r.msgs || []).forEach(function (m) { chatAdd(m); CHAT.history.push(m); });
+    if (r.state) { CHAT.st = r.state; chatState(); }
+  }, function (e) {
+    CHAT.busy = false; chatTyping(false);
+    var t = String(e && e.message || e).replace(/^(LIMIT|CLOSED): /, '');
+    chatAdd({ r: 'b', t: (e && e.server) ? t : 'I could not hear you just now. Check your internet and send it again.' });
+  });
+}
+function chatState() {
+  var s = CHAT.st; if (!s) return;
+  var pg = document.getElementById('chatProg');
+  if (pg) pg.innerHTML = s.big.total
+    ? 'Big parts fixed: <b>' + s.big.done + ' of ' + s.big.total + '</b>' + (s.open ? ' · ✅ You can submit' : ' · Submit opens when all are fixed') +
+      (s.off ? ' · Answers that missed: ' + s.off + '/' + s.offMax : '')
+    : (s.open ? '✅ You can submit' : '');
+  chatSubmitLock();
+  chatLockScreen();
+}
+function chatSubmitLock() {
+  var btn = document.getElementById('submit'); if (!btn || !state.chat) return;
+  var s = CHAT.st, used = state.count || 0;
+  var name = used >= 1 ? 'Final Draft' : 'Draft 2';
+  if (s && s.open && !s.locked) {
+    if (btn.getAttribute('data-chatlock')) { btn.removeAttribute('data-chatlock'); btn.disabled = false; }
+    btn.textContent = 'Submit ' + name;
+  } else if (!btn.disabled || btn.getAttribute('data-chatlock')) {
+    btn.disabled = true; btn.setAttribute('data-chatlock', '1');
+    btn.textContent = 'Fix the big parts with Mr. Brown first';
+  }
+}
+function chatLockScreen() {
+  var s = CHAT.st, old = document.getElementById('chatLock');
+  var ta = document.getElementById('essay');
+  if (!s || !s.locked || s.locked.until <= Date.now()) {
+    if (old) {
+      old.remove(); clearInterval(CHAT.tick); CHAT.tick = null;
+      if (ta && !state.pending) ta.readOnly = false;
+      if (s) s.locked = null;
+      coachCall('__open__');
+    }
+    return;
+  }
+  if (ta) ta.readOnly = true;
+  if (!old) {
+    old = el('div', 'chatlock'); old.id = 'chatLock';
+    var b = el('div', 'box');
+    b.appendChild(el('div', null, '📖 Time to reread the book'));
+    var big = el('div', 'big'); big.id = 'chatLockLeft'; b.appendChild(big);
+    b.appendChild(el('div', null, s.locked.reread ? 'Reread: ' + s.locked.reread : 'Reread the part of the book your essay is about.'));
+    b.appendChild(el('p', 'hint', 'You got stuck 5 times on the same step, so the answer is in the book. When the timer ends, come back and tell Mr. Brown what you found.'));
+    old.appendChild(b); document.body.appendChild(old);
+  }
+  var upd = function () {
+    var left = s.locked.until - Date.now();
+    if (left <= 0) { chatLockScreen(); return; }
+    var m = Math.floor(left / 60000), sec = Math.floor(left / 1000) % 60;
+    var e2 = document.getElementById('chatLockLeft'); if (e2) e2.textContent = m + ':' + (sec < 10 ? '0' : '') + sec;
+  };
+  upd(); clearInterval(CHAT.tick); CHAT.tick = setInterval(upd, 1000);
+}
+
 // ── ★제출 규칙 한 줄 ──
 function rulesText(lim) {
+  if (state && state.chat) return 'Rules: fix the big parts with Mr. Brown, then submit · 3 drafts for this essay (Draft 1, Draft 2, Final)';   // ★v8.0
   var nx = lim.nextAt && lim.nextAt > Date.now()
     ? ' (next: ' + new Date(lim.nextAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + ')' : '';
   var extra = lim.exempt ? ' (incl. ' + lim.extraMax + ' bonus for 75+)'
@@ -1691,6 +1846,9 @@ function submit() {
   if (text.trim() === htmlToMarkupFrom(state.essay).trim()) {
     st.className = 'status err'; st.textContent = 'You have not changed anything yet. Revise first, then submit.'; return;
   }
+  if (state.chat && state.full && !(CHAT.st && CHAT.st.open)) {      // ★v8.0
+    st.className = 'status err'; st.textContent = 'Fix the big parts with Mr. Brown first. When he says they are fixed, you can submit.'; return;
+  }
   var ks = nowStep();
   if (ks && !ks.fixed) {      // ★서버에서 거절되기 전에 — 제출 횟수도 쓰지 않음
     st.className = 'status err';
@@ -1743,6 +1901,7 @@ function afterSubmit(res, text) {
 }
 function showSubmitted() {
   try { localStorage.removeItem('mg-draft-' + TOKEN); } catch (e) {}
+  CHAT.history = []; CHAT.st = null;     // ★v8.0 새 Draft 는 새 대화
   render();
   var fb = document.getElementById('fb');
   fb.classList.add('flash');

@@ -1050,7 +1050,20 @@ function finalReportEl(r) {
   var b2 = el('div', 'fbox goal'); b2.appendChild(el('span', '', 'Our standard')); b2.appendChild(el('b', '', r.target + (r.targetLetter ? ' (' + r.targetLetter + ')' : ''))); sc.appendChild(b2);
   if (r.classAvg) { var b3 = el('div', 'fbox'); b3.appendChild(el('span', '', 'Your class average')); b3.appendChild(el('b', '', String(r.classAvg.avg))); sc.appendChild(b3); }
   d.appendChild(sc);
+  if (r.time) {   // ★v8.5 이 에세이에 들인 시간
+    var t = r.time, mm = function (m) { m = Math.round(m || 0); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; };
+    d.appendChild(el('div', 'fsec', 'Time you put into this essay'));
+    var tg = el('div', 'farea');
+    if (t.write != null) { tg.appendChild(el('span', '', 'Writing Draft 1')); tg.appendChild(el('span', '', mm(t.write))); }
+    tg.appendChild(el('span', '', 'Revising' + (t.days ? ' (on ' + t.days + (t.days === 1 ? ' day)' : ' days)') : ''))); tg.appendChild(el('span', '', mm(t.revise)));
+    if (t.chat) { tg.appendChild(el('span', '', 'Messages to Mr. Brown')); tg.appendChild(el('span', '', String(t.chat))); }
+    var tb = el('span', ''); tb.appendChild(el('b', '', 'Total working time')); tg.appendChild(tb);
+    var tv = el('span', ''); tv.appendChild(el('b', '', mm(t.total))); tg.appendChild(tv);
+    d.appendChild(tg);
+    d.appendChild(el('p', 'hint', 'Working time counts only the minutes you were actually typing or editing.'));
+  }
   if (r.areas && r.areas.length) {
+    d.appendChild(el('div', 'fsec', 'Score by part'));
     var ar = el('div', 'farea');
     r.areas.forEach(function (a) { ar.appendChild(el('span', '', a.n)); ar.appendChild(el('span', '', a.v + ' / ' + a.max)); });
     d.appendChild(ar);

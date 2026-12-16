@@ -7,7 +7,7 @@
 <title>Essay Writing</title>
 <base target="_top">
 <meta charset="utf-8">
-<script src="https://matthewjcha01.github.io/essay/outline.js?v=6"></script>
+<script src="https://matthewjcha01.github.io/essay/outline.js?v=7"></script>
 <style>
   :root {
     --ink: #1f2328; --muted: #6b7178; --line: #dfe2e6; --bg: #f5f6f8; --paper: #ffffff;
@@ -838,7 +838,8 @@
       return;
     }
     OL = { type: d.ol.type, essay: d.ol.essay, data: d.ol.data, result: d.ol.result, draft: d.ol.draft || null,
-           passed: !!d.ol.passed, count: d.ol.count || 0, mode: 'view', ed: null };
+           passed: !!d.ol.passed, count: d.ol.count || 0, mode: 'view', ed: null, exam: !!d.ol.exam };
+    if (OL.exam && !OL.data && OL.draft) OL.data = OL.draft.data;   // ★v9.1 EXAM: 저장한 아웃라인을 그대로 보여 줌
     if (d.ol.need) outlineEdit(true); else outlineView();
   }
   function outlineView() {
@@ -857,7 +858,14 @@
     $('olEdit').classList.remove('hidden');
     OL.ed = MGOutline.editor($('olEdit'), {
       type: OL.type, data: OL.data, result: OL.result, count: OL.count, draft: OL.draft,
-      question: $('promptIn').value, store: 'mg_ol_' + S.id, mustPass: true, car: olCarMode(S.과제, S.반),
+      question: $('promptIn').value, store: 'mg_ol_' + S.id, mustPass: !OL.exam, car: olCarMode(S.과제, S.반), exam: OL.exam,
+      // ★v9.1 EXAM: 저장만 — 검사·색·Mr. Brown 없음
+      onSave: function (data) {
+        call('olDraft', [TOKEN, JSON.stringify({ sub: S.id }), JSON.stringify(data)], function (r) {
+          if (r && r.ok) { OL.draft = { at: r.at, data: data }; OL.data = data; outlineView(); toast('Your outline is saved. Now write your essay.', 3500); ed.focus(); }
+          else toast('Could not save. Please press the button again.', 4000);
+        }, function () { toast('Connection error. Please press the button again.', 4000); });
+      },
       // ★검사 전에도 서버에 자동 저장 (Claude 안 부름 — 비용 없음). 다른 기기에서 열어도 이어서 씀
       autosave: function (data, done) {
         call('olDraft', [TOKEN, JSON.stringify({ sub: S.id }), JSON.stringify(data)], function (r) {
@@ -866,8 +874,10 @@
           else done(false);
         }, function (e) { done(/unknown function/.test(String(e && e.message || e)) ? null : false); });
       },
-      title: first ? 'Step 1 — Outline: ' + S.과제 : 'Revise your outline',
-      intro: first
+      title: OL.exam ? 'Exam outline (optional): ' + S.과제 : first ? 'Step 1 — Outline: ' + S.과제 : 'Revise your outline',
+      intro: OL.exam
+        ? 'This is an exam. You can plan your essay here if you want. No one checks your outline, and no one helps during the exam. Press "Save my outline", then write.'
+        : first
         ? 'Plan your essay before you write it. Fill in each box using the guide next to it, then press "Check my outline". ' +
           'When every box is green, your essay page opens — and your outline stays next to it while you write.'
         : 'Change your plan here. When every box is green again, you go back to your essay. Your essay is saved.',
@@ -893,7 +903,7 @@
         toast(first ? 'Your outline passed! Now write your essay. Your outline is next to your paper.' : 'Your outline is updated.', 4500);
         ed.focus();
       },
-      onCancel: first ? null : function () { outlineView(); ed.focus(); },
+      onCancel: (first && !OL.exam) ? null : function () { outlineView(); ed.focus(); },
       onChange: function () { LIVE.lastInput = Date.now(); liveSoon(); },
       onKorean: koWarn
     });
@@ -1413,7 +1423,8 @@
     call('webLive', [S.id, JSON.stringify(p)], function (r) {
       LIVE.busy = false;
       if (r && r.ok) {
-        if (!LIVE.ok) { LIVE.ok = true; if (!locked) $('askBtn').classList.remove('hidden'); }
+        if (r.exam) { $('askBtn').classList.add('hidden'); $('askBox').classList.add('hidden'); }   // ★v9.1 EXAM: 도움 없음
+        if (!LIVE.ok) { LIVE.ok = true; if (!locked && !r.exam) $('askBtn').classList.remove('hidden'); }
         if (r.reply && r.reply.t > LIVE.replyT) {
           var fresh = LIVE.replyT > 0 || LIVE.asking || Date.now() - r.reply.t < 10 * 60000;
           LIVE.replyT = r.reply.t; LS.set('mg_rep_' + S.id, r.reply.t);

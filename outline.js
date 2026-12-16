@@ -519,7 +519,7 @@
                : result && result.count ? 'Checked ' + result.count + (result.count === 1 ? ' time' : ' times') : '';
       h += '<div class="mgol-foot"><span class="st">' + st + '</span>' +
            (canCancel() ? '<button class="mgol-btn" data-a="cancel">' + esc(opts.cancelLabel || 'Cancel') + '</button>' : '') +
-           '<button class="mgol-btn pri" data-a="go"' + (busy ? ' disabled' : '') + '>Check my outline</button></div>';
+           '<button class="mgol-btn pri" data-a="go"' + (busy ? ' disabled' : '') + '>' + (opts.exam ? 'Save my outline' : 'Check my outline') + '</button></div>';
       if (confirmWarn) h += '<div class="mgol-confirm">⚠ Some boxes have a yellow warning.<span class="sp"></span>' +
            '<button class="mgol-btn" data-a="fix">Fix them</button><button class="mgol-btn" data-a="anyway">Submit anyway</button></div>';
       if (draw.err) h += '<div class="mgol-banner err" style="margin-top:10px">' + esc(draw.err) + '</div>';
@@ -620,6 +620,7 @@
     }
     function go() {
       draw.err = '';
+      if (opts.exam) { save(); if (opts.onSave) opts.onSave(JSON.parse(JSON.stringify(data))); return; }   // ★v9.1 EXAM: 저장만 (검사 없음)
       showChecks = true;
       var ch = check(type, data);
       if (Object.keys(ch.block).length) { confirmWarn = false; draw(); scrollFirst(ch.block); return; }

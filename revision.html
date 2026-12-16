@@ -1477,7 +1477,14 @@ function nowStep() {
     var ta0 = document.getElementById('essay'); if (!ta0) return null;
     var now0 = fixText(ta0.value != null && ta0.value !== '' ? ta0.value : (ta0.innerText || ''));
     if (!l2.length) l2 = qs.map(function (q) { return { q: q, n: 0, s: lim.order.step, p: 0 }; });
-    return { name: lim.order.name, lv: lim.order.step || lv, list: l2,
+    var nm0 = lim.order.name;
+    if (!lim.order.newOrder && (lim.order.step || lv) >= 3) {   // 예전 순서(자정 전): 어느 본론인지 붙여 줌
+      var nP0 = fixParas(state.essay || '').length, bs = [];
+      l2.forEach(function (a) { if (a.p >= 2 && a.p < nP0 && bs.indexOf(a.p - 1) < 0) bs.push(a.p - 1); });
+      bs.sort(function (x, y) { return x - y; });
+      if (bs.length) nm0 += ' (' + bs.map(function (b) { return 'Body ' + b; }).join(' or ') + ')';
+    }
+    return { name: nm0, lv: lim.order.step || lv, list: l2,
              fixed: lim.order.sents.some(function (x) { return now0.indexOf(x) === -1; }) };
   }
   if (!list.length) return null;

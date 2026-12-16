@@ -63,6 +63,21 @@
   .waitbox { background: var(--accent-soft); border-radius: 12px; padding: 22px 18px; text-align: center; }
   .waitbox .w1 { font-size: 20px; font-weight: 800; color: var(--accent); margin-bottom: 6px; }
   .waitbox .w2 { color: var(--ink); }
+  /* ★v8.4 Final 리포트 */
+  .frep { text-align: left; background: #fff; border: 1px solid #e3e6ea; border-radius: 12px; padding: 18px; }
+  .frep h3 { margin: 0 0 4px; font-size: 20px; }
+  .frep .fsub { color: #555; margin-bottom: 14px; }
+  .frep .fsec { font-weight: 800; margin: 16px 0 6px; font-size: 15px; letter-spacing: .3px; }
+  .frep .fscore { display: flex; gap: 10px; flex-wrap: wrap; }
+  .frep .fbox { flex: 1 1 120px; border-radius: 10px; padding: 10px 12px; background: #f4f5f7; }
+  .frep .fbox b { display: block; font-size: 22px; }
+  .frep .fbox.me { background: #fdecea; } .frep .fbox.goal { background: #EAF3DE; }
+  .frep .farea { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: 14px; color: #333; margin-top: 8px; }
+  .frep .freason { border-left: 4px solid #d85a30; background: #fcefe9; border-radius: 6px; padding: 8px 10px; margin: 6px 0; }
+  .frep .fjob { border: 2px solid #2D5A0E; background: #EAF3DE; border-radius: 10px; padding: 12px; font-weight: 600; color: #1f3d09; }
+  .frep ul.fstd { list-style: none; padding: 0; margin: 0; }
+  .frep ul.fstd li { padding: 5px 0; border-bottom: 1px solid #f0f0f0; }
+  .frep ul.fstd li .ok { color: #2D5A0E; font-weight: 800; } .frep ul.fstd li .no { color: #B42318; font-weight: 800; }
   /* ★v7.0 A 트랙 */
   .goalrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; font-size: 13px; }
   .goalrow b { color: var(--accent); }
@@ -1025,8 +1040,48 @@ function renderFirstPending(box) {
   startPolling();
 }
 
+// ★v8.4 Final Draft 로 끝났는데 목표에 못 닿음 — 이유 · 다음 에세이에서 할 일 · 반 평균 · 기준
+function finalReportEl(r) {
+  var d = el('div', 'frep');
+  d.appendChild(el('h3', '', 'Your Final Draft is in. This essay is finished.'));
+  d.appendChild(el('div', 'fsub', 'Your essay did not reach our standard this time. Read why, and take one job into your next essay.'));
+  var sc = el('div', 'fscore');
+  var b1 = el('div', 'fbox me'); b1.appendChild(el('span', '', 'Your final score')); b1.appendChild(el('b', '', r.score + (r.letter ? ' (' + r.letter + ')' : ''))); sc.appendChild(b1);
+  var b2 = el('div', 'fbox goal'); b2.appendChild(el('span', '', 'Our standard')); b2.appendChild(el('b', '', r.target + (r.targetLetter ? ' (' + r.targetLetter + ')' : ''))); sc.appendChild(b2);
+  if (r.classAvg) { var b3 = el('div', 'fbox'); b3.appendChild(el('span', '', 'Your class average')); b3.appendChild(el('b', '', String(r.classAvg.avg))); sc.appendChild(b3); }
+  d.appendChild(sc);
+  if (r.areas && r.areas.length) {
+    var ar = el('div', 'farea');
+    r.areas.forEach(function (a) { ar.appendChild(el('span', '', a.n)); ar.appendChild(el('span', '', a.v + ' / ' + a.max)); });
+    d.appendChild(ar);
+  }
+  if (r.reasons && r.reasons.length) {
+    d.appendChild(el('div', 'fsec', 'Why it did not reach the standard'));
+    r.reasons.forEach(function (x) {
+      var q = el('div', 'freason');
+      q.appendChild(el('b', '', x.step + (x.para ? ' (paragraph ' + x.para + ')' : '') + ': '));
+      q.appendChild(document.createTextNode(x.note || 'This part still needed work.'));
+      d.appendChild(q);
+    });
+  }
+  if (r.nextJob) {
+    d.appendChild(el('div', 'fsec', 'Your job in your next essay'));
+    d.appendChild(el('div', 'fjob', r.nextJob.text));
+    d.appendChild(el('p', 'hint', 'Check this first, before you submit Draft 1 of your next essay.'));
+  }
+  if (r.standards && r.standards.length) {
+    d.appendChild(el('div', 'fsec', 'Our standard: a Mind Grove essay must…'));
+    var ul = el('ul', 'fstd');
+    r.standards.forEach(function (k) { var li = el('li'); li.appendChild(el('span', k.ok ? 'ok' : 'no', k.ok ? '✓ ' : '✗ ')); li.appendChild(document.createTextNode(k.t + (k.ok ? '' : '  (not yet)'))); ul.appendChild(li); });
+    d.appendChild(ul);
+  }
+  d.appendChild(el('p', 'hint', 'Your teacher will also see this report. Your final feedback will appear in My essays → View feedback.'));
+  return d;
+}
+
 function renderPending(box) {
   var w = el('div', 'waitbox');
+  if (state.closedByLimit && state.finalReport) { box.appendChild(finalReportEl(state.finalReport)); startPolling(); return; }   // ★v8.4
   if (state.closedByLimit) {
     w.appendChild(el('div', 'w1', 'You used all your submissions for this essay'));
     w.appendChild(el('div', 'w2', 'Good effort! Your teacher will finish this essay with you and give you final feedback on the essay you submitted last. Your final feedback will appear in My essays → View feedback.'));
@@ -1887,7 +1942,7 @@ function afterSubmit(res, text) {
   }
   state.score = res.score; state.done = res.done; if (res.passScore) state.passScore = res.passScore; if (res.passLetter) state.passLetter = res.passLetter;
   state.pending = !!res.pending; state.letter = res.letter || '';
-  state.closedByTeacher = !!res.closedByTeacher; state.closedByLimit = !!res.closedByLimit;   // ★20번 다 씀 → 자동 마감 state.teacherNote = ''; state.returned = false;
+  state.closedByTeacher = !!res.closedByTeacher; state.closedByLimit = !!res.closedByLimit; state.finalReport = res.finalReport || null;   // ★20번 다 씀 → 자동 마감 state.teacherNote = ''; state.returned = false;
   state.goalReached = !!res.goalReached;                                          // ★v7.0
   ['goalMin', 'goalMax', 'canSetGoal', 'aTrack'].forEach(function (k) { if (k in res) state[k] = res[k]; });
   if (state.limit && !state.limit.off) {
@@ -1908,7 +1963,7 @@ function showSubmitted() {
   fb.scrollTop = 0;
   if (window.innerWidth < 640) fb.scrollIntoView({ behavior: 'smooth', block: 'start' });
   var s2 = document.getElementById('status');
-  if (state.closedByLimit) s2.textContent = 'You used all your submissions for this essay. Your teacher will give you final feedback.';
+  if (state.closedByLimit) s2.textContent = state.finalReport ? 'Your Final Draft is in. Read your report: it tells you what to fix in your next essay.' : 'You used all your submissions for this essay. Your teacher will give you final feedback.';
   else if (state.pending) s2.textContent = 'You reached your goal! Your teacher will give you final feedback.';
   else if (state.limit && state.limit.essay && state.limit.essay.warn && !state.done && !state.goalReached)
     s2.textContent = 'Submitted! Read the feedback, then keep revising. Only ' + state.limit.essay.left + ' submission' + (state.limit.essay.left === 1 ? '' : 's') + ' left for this essay — make each one count.';

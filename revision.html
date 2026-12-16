@@ -974,7 +974,7 @@ function orderStep(part) {
 var STEP_ANNS = [];   // ★지금 화면의 코멘트 (제출 때 어느 단계를 고쳤는지 기록용)
 function orderPanel(box, all) {
   STEP_ANNS = all.filter(function (a) { return a._k !== 'good'; })
-    .map(function (a) { return { s: a._step, q: String(a.quote || ''), n: a._n }; });
+    .map(function (a) { return { s: a._step, q: String(a.quote || ''), n: a._n, p: Number(a.para) || 0 }; });
   var names = ORDER.concat(['Everything else']);
   var cnt = names.map(function () { return 0; });
   all.forEach(function (a) { if (a._k !== 'good') cnt[a._step - 1]++; });
@@ -1460,7 +1460,12 @@ function nowStep() {
     if (!ss) return now.indexOf(fixText(a.q).trim()) < 0;
     return ss.some(function (x) { return now.indexOf(x) === -1; });
   });
-  return { name: lim.order.name, lv: lv, list: list, fixed: fixed };
+  // ★v8.9 (Matthew) 'Topic' 만 말하면 어느 본론인지 모름 → 'Topic (Body 2)' 처럼 문단을 붙임 (서론의 Thesis·Points 는 그대로)
+  var nP = paras.length, bodies = [];
+  if (lv >= 3) list.forEach(function (a) { if (a.p >= 2 && a.p < nP && bodies.indexOf(a.p - 1) < 0) bodies.push(a.p - 1); });
+  bodies.sort(function (x, y) { return x - y; });
+  var label = lim.order.name + (bodies.length ? ' (' + bodies.map(function (b) { return 'Body ' + b; }).join(' or ') + ')' : '');
+  return { name: label, lv: lv, list: list, fixed: fixed };
 }
 function nowStepJump(k) {
   for (var j = 0; j < JUMP.list.length; j++) if (JUMP.list[j].n === k.list[0].n) { jumpTo(j); return; }
@@ -1534,7 +1539,8 @@ function nowStepDraw() {
   }
   box.className = 'nowstep';
   var q = k.list[0].q; if (q.length > 70) q = q.slice(0, 67) + '…';
-  var t = el('span'); t.innerHTML = '<b>First, change your ' + k.name + '.</b> Start with this sentence: “' + q.replace(/</g, '&lt;') + '”';
+  var t = el('span'); t.innerHTML = '<b>First, change your ' + k.name.replace(/</g, '&lt;') + '.</b> Start with this sentence: “' + q.replace(/</g, '&lt;') + '”' +
+    (k.list.length > 1 ? ' Changing one of these sentences is enough to submit.' : '');
   box.appendChild(t);
   var b = el('button', null, 'Show me'); b.type = 'button'; b.onclick = function () { nowStepJump(k); }; box.appendChild(b);
   box.appendChild(el('span', 'why', (STEP_WHY[k.lv] ? STEP_WHY[k.lv] + ' Fix it first, so the other parts can follow it. ' : '') +

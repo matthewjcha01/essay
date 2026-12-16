@@ -511,7 +511,7 @@ function renderGoalsOnly(box, goals) {
   if (fr && fr.topic_warning) box.appendChild(el('div', 'warn', '⚠ ' + fr.topic_warning));
   var frGram = state.full && fr && fr.grammar ? (fr.grammar.remaining || []) : [];
   var frPut = (fr && fr.annotations && fr.annotations.length) ? renderMarked(box, fr.annotations, state.essay, frGram) : null;
-  if (fr && goals.length) box.appendChild(el('h3', null, 'Your goals'));
+  if (fr && goals.length) { box.appendChild(el('h3', null, 'Your goals')); box.appendChild(el('p', 'hint', 'Follow “Fix in this order” above first. These goals are for your whole essay.')); }
   goals.forEach(function (g, i) {
     var d = el('div', 'goal');
     d.appendChild(el('div', 'g', (i + 1) + '. ' + g));
@@ -529,7 +529,7 @@ function renderGoalsOnly(box, goals) {
     }
     box.appendChild(d);
   });
-  if (fr && fr.one_last_thing) { box.appendChild(el('h3', null, 'Start here')); box.appendChild(el('div', 'last', fr.one_last_thing)); }
+  if (fr && fr.one_last_thing) { box.appendChild(el('h3', null, 'One more tip')); box.appendChild(el('div', 'last', fr.one_last_thing)); }
   if (state.grammar) {
     box.appendChild(el('h3', null, 'Grammar focus'));
     box.appendChild(el('p', null, state.grammar));
@@ -756,7 +756,7 @@ function renderFeedback(box, fb, count) {
   }
 
   if (fb.since_last) box.appendChild(el('div', 'since', 'Since last time: ' + fb.since_last));
-  if ((fb.goals || []).length && !newGoals) box.appendChild(el('h3', null, '1. Your goals'));
+  if ((fb.goals || []).length && !newGoals) { box.appendChild(el('h3', null, '1. Your goals')); box.appendChild(el('p', 'hint', 'Follow “Fix in this order” above first. These goals are for your whole essay.')); }
   var labels = { 'ACHIEVED': 'Achieved', 'PARTLY': 'Partly', 'NOT YET': 'Not yet' };
   (fb.goals || []).forEach(function (g, i) {
     var v = String(g.verdict || '').toUpperCase();
@@ -918,7 +918,10 @@ function orderStep(part) {
   var i = ORDER.indexOf(String(part || '').trim());
   return i < 0 ? ORDER.length + 1 : i + 1;
 }
+var STEP_ANNS = [];   // ★지금 화면의 코멘트 (제출 때 어느 단계를 고쳤는지 기록용)
 function orderPanel(box, all) {
+  STEP_ANNS = all.filter(function (a) { return a._k !== 'good'; })
+    .map(function (a) { return { s: a._step, q: String(a.quote || '') }; });
   var names = ORDER.concat(['Everything else']);
   var cnt = names.map(function () { return 0; });
   all.forEach(function (a) { if (a._k !== 'good') cnt[a._step - 1]++; });
@@ -928,7 +931,7 @@ function orderPanel(box, all) {
   d.appendChild(el('div', 'ot', 'Fix in this order'));
   d.appendChild(el('div', 'os', first < 0
     ? 'Nothing left to fix. Nice work!'
-    : 'Work on the first step that still has comments. Move down only when it is fixed.'));
+    : 'Start at the top. You can fix many steps in one submission — fix as much as you can before you press Submit.'));
   var ol = el('ol');
   names.forEach(function (nm, k) {
     var li = el('li', cnt[k] ? (k === first ? 'o-open o-now' : 'o-open') : 'o-done');
@@ -936,6 +939,7 @@ function orderPanel(box, all) {
     li.appendChild(el('span', null, nm));
     li.appendChild(el('span', 'cnt', cnt[k] ? (k === first ? 'Start here · ' : '') + cnt[k] + (cnt[k] === 1 ? ' comment' : ' comments') : '✓'));
     if (cnt[k]) li.addEventListener('click', function () {
+      if (ACT) { ACT.oc = (ACT.oc || 0) + 1; ACT_DIRTY = true; }
       var ns = all.filter(function (a) { return a._k !== 'good' && a._step === k + 1; })
         .map(function (a) { return a._n; }).sort(function (x, y) { return x - y; });
       for (var j = 0; j < JUMP.list.length; j++) if (JUMP.list[j].n === ns[0]) { jumpTo(j); return; }
@@ -1288,6 +1292,7 @@ function prioStrip() {
     if (i) box.appendChild(el('span', 'ar', '→'));
     box.appendChild(el('span', 'ps' + (n < now ? ' done' : n === now ? ' now' : ''), (n < now ? '✓ ' : '') + name));
   });
+  box.appendChild(el('span', 'pl', '· You can fix many steps in one submission.'));
   box.title = 'Fix the blue step first. When you fix it, you can fix other parts in the same submission.';
   return box;
 }
@@ -1300,7 +1305,7 @@ function rulesText(lim) {
     : (lim.extraMax && lim.base && lim.perDay < lim.base + lim.extraMax ? ' · then a short reflection unlocks 1 more (up to ' + lim.extraMax + ')' : '');
   var es = lim.essay && lim.essay.warn ? ' · only ' + lim.essay.left + ' of ' + lim.essay.max + ' left for this essay' : '';
   return 'Rules: wait ' + lim.gapMin + ' min between submissions' + nx + es + ' · ' + lim.left + ' of ' + lim.perDay +
-    ' left today' + extra + ' · ' + (lim.order ? 'fix your ' + lim.order.name + ' first'
+    ' left today' + extra + ' · ' + (lim.order ? 'start with your ' + lim.order.name + ', then fix more in the same submission'
     : 'change at least ' + lim.minWords + ' words');
 }
 
@@ -1825,6 +1830,18 @@ function actPayload() {
   var p = JSON.parse(JSON.stringify(ACT));
   p.end = actNow();
   if (POLISH.length) p.polish = POLISH.slice();   // ★v7.0
+  // ★단계별 기록: steps["1"] = [고친 코멘트 수, 전체 코멘트 수] (코멘트 글귀가 글에서 사라졌으면 고친 것으로 셈)
+  try {
+    var now = (document.getElementById('essay') || {}).innerText || '';
+    var norm = function (t) { return String(t).replace(/\s+/g, ' ').trim().toLowerCase(); };
+    var nowN = norm(now), st = {};
+    STEP_ANNS.forEach(function (a) {
+      if (!a.q) return;
+      var r = st[a.s] || (st[a.s] = [0, 0]); r[1]++;
+      if (nowN.indexOf(norm(a.q)) < 0) r[0]++;
+    });
+    if (Object.keys(st).length) p.steps = st;
+  } catch (e) {}
   return JSON.stringify(p);
 }
 function actReset() {

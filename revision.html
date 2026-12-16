@@ -174,6 +174,16 @@
   /* ★제출 규칙: 제출 버튼 옆 한 줄 */
   .rules1 { font-size: 12.5px; color: var(--muted); line-height: 1.4; }
   .prio { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 6px 0 8px; font-size: 13px; color: var(--muted); }
+  ::highlight(mgstart) { background: #ffd43b; }
+  ::highlight(mgstart2) { background: #fff3bf; }
+  .startbadge { position: absolute; z-index: 30; transform: translateY(-100%); margin-top: -3px; pointer-events: none;
+    background: #f59f00; color: #fff; font: 700 12px/1 system-ui, sans-serif; padding: 4px 8px; border-radius: 999px;
+    box-shadow: 0 0 0 0 rgba(245,159,0,.6); animation: mgpulse 1.4s ease-out infinite; white-space: nowrap; }
+  @keyframes mgpulse { 0% { box-shadow: 0 0 0 0 rgba(245,159,0,.6); } 70% { box-shadow: 0 0 0 9px rgba(245,159,0,0); } 100% { box-shadow: 0 0 0 0 rgba(245,159,0,0); } }
+  .nowstep { margin: 0 0 8px; padding: 8px 10px; border-radius: 8px; font-size: 13.5px; line-height: 1.45; border: 1px solid #f0c36d; background: #fff8e6; }
+  .nowstep.ok { border-color: #8fd19e; background: #edf9f0; }
+  .nowstep b { font-weight: 700; } .nowstep .why { display: block; color: var(--muted); font-size: 12.5px; margin-top: 3px; }
+  .nowstep button { margin-left: 6px; font-size: 12.5px; padding: 2px 8px; border-radius: 6px; border: 1px solid #e0a800; background: #fff; color: #7a5200; cursor: pointer; width: auto; height: auto; min-height: 0; line-height: 1.3; font-weight: 600; box-shadow: none; }
   .prio .pl { font-weight: 700; margin-right: 4px; color: var(--ink, #222); }
   .prio .ps { padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); white-space: nowrap; }
   .prio .ps.done { color: #2e7d32; border-color: #c8e6c9; background: #f1f8f1; }
@@ -921,7 +931,7 @@ function orderStep(part) {
 var STEP_ANNS = [];   // ★지금 화면의 코멘트 (제출 때 어느 단계를 고쳤는지 기록용)
 function orderPanel(box, all) {
   STEP_ANNS = all.filter(function (a) { return a._k !== 'good'; })
-    .map(function (a) { return { s: a._step, q: String(a.quote || '') }; });
+    .map(function (a) { return { s: a._step, q: String(a.quote || ''), n: a._n }; });
   var names = ORDER.concat(['Everything else']);
   var cnt = names.map(function () { return 0; });
   all.forEach(function (a) { if (a._k !== 'good') cnt[a._step - 1]++; });
@@ -948,6 +958,7 @@ function orderPanel(box, all) {
   });
   d.appendChild(ol);
   box.appendChild(d);
+  setTimeout(nowStepDraw, 0);   // ★첫 코멘트가 늦게 와도 지금 단계 상자를 다시 그림
 }
 function noteLi(a) {
   var li = el('li');
@@ -1074,6 +1085,7 @@ function dueChip(due, goal) {
 function render() {
   var app = document.getElementById('app');
   app.innerHTML = '';
+  startOff();
 
   var head = el('header');
   var left = el('div');
@@ -1157,6 +1169,7 @@ function render() {
   });
   ed.appendChild(tools);
   var pr = prioStrip(); if (pr) ed.appendChild(pr);     // ★고치는 순서 안내
+  var ns = el('div', 'nowstep'); ns.id = 'nowStep'; ns.style.display = 'none'; ed.appendChild(ns);   // ★지금 단계: 바꿨나? (글 쓰는 동안 바로 바뀜)
   var ta = makeEditor(state.essay);
   ed.appendChild(ta);
   function refreshTools() {
@@ -1228,7 +1241,9 @@ function render() {
     try { localStorage.setItem('mg-draft-' + TOKEN, ta.value); } catch (e) {}
     LIVE.lastInput = Date.now(); liveSoon();
     actInput(ta);
+    clearTimeout(nowStepDraw.t); nowStepDraw.t = setTimeout(nowStepDraw, 400);
   });
+  setTimeout(nowStepDraw, 0);
   // 붙여넣기 · 끌어넣기: 이 페이지에 이미 있는 글(자기 에세이 · 제출한 글 · 프롬프트)만 허용 — 문장 옮기기용.
   //  바깥 글(다른 사이트 · 번역기 · AI)은 막고, 시도 횟수만 모니터에 보냄 (붙여넣으려던 내용은 저장 안 함)
   function ownText(raw) {
@@ -1295,6 +1310,83 @@ function prioStrip() {
   box.appendChild(el('span', 'pl', '· You can fix many steps in one submission.'));
   box.title = 'Fix the blue step first. When you fix it, you can fix other parts in the same submission.';
   return box;
+}
+
+// ── ★지금 단계 (12/16): 서버 규칙 = 지금 단계 문장을 하나라도 바꿔야 제출됨. 아이가 미리 알 수 있게 글 쓰는 동안 보여 주고,
+//    안 바꿨으면 서버에 보내기 전에 여기서 안내 (거절이 반복되지 않게). 판정은 대략 — 최종 판정은 서버.
+var STEP_WHY = { 1: 'Your Points, body and conclusion all come from your Thesis.', 2: 'Each body paragraph comes from one of your Points.',
+  3: 'Your Example and Explanation must prove this Topic.', 4: 'Your Explanation explains this Example.', 5: 'Your Connection comes from this Explanation.', 6: '' };
+function nowStep() {
+  var lim = state.limit || {};
+  if (!state.full || lim.off || !lim.order || state.done || state.pending || state.firstPending) return null;
+  var lv = lim.order.level, list = STEP_ANNS.filter(function (a) { return a.s === lv && a.q; });
+  if (!list.length) return null;
+  var ta = document.getElementById('essay'); if (!ta) return null;
+  var norm = function (t) { return String(t).replace(/\s+/g, ' ').trim().toLowerCase(); };
+  var now = norm(ta.innerText || ta.value || '');
+  return { name: lim.order.name, lv: lv, list: list, fixed: list.some(function (a) { return now.indexOf(norm(a.q)) < 0; }) };
+}
+function nowStepJump(k) {
+  for (var j = 0; j < JUMP.list.length; j++) if (JUMP.list[j].n === k.list[0].n) { jumpTo(j); return; }
+}
+// ★반짝이는 'Start here' — 글 안의 지금 단계 문장 (글 자체는 바꾸지 않음: CSS Highlight + 떠 있는 표)
+var START = { r: null, tick: null, on: false };
+function startOff() {
+  START.r = null; clearInterval(START.tick); START.tick = null;
+  if (window.CSS && CSS.highlights) { CSS.highlights.delete('mgstart'); CSS.highlights.delete('mgstart2'); }
+  var b = document.getElementById('startBadge'); if (b) b.remove();
+}
+function startPlace() {
+  var b = document.getElementById('startBadge'), ta = document.getElementById('essay');
+  if (!START.r || !ta) { if (b) b.remove(); return; }
+  var rs = Array.prototype.filter.call(START.r.getClientRects(), function (x) { return x.width > 3; });
+  var minH = Math.min.apply(null, rs.map(function (x) { return x.height; }));
+  var q = rs.filter(function (x) { return x.height <= minH * 1.3; })[0], tr = ta.getBoundingClientRect();
+  if (!q || q.bottom < tr.top || q.top > tr.bottom) { if (b) b.style.display = 'none'; return; }   // 글 칸 밖으로 굴러 나가면 숨김
+  if (!b) { b = el('div', 'startbadge', '★ Start here'); b.id = 'startBadge'; document.body.appendChild(b); }
+  b.style.display = '';
+  b.style.left = (Math.max(q.left, tr.left) + window.scrollX) + 'px';
+  b.style.top = (q.top + window.scrollY) + 'px';
+}
+function startOn(k) {
+  var ta = document.getElementById('essay');
+  var r = ta && jumpFind(ta, k.list[0].q);
+  if (!r) { startOff(); return; }
+  START.r = r;
+  if (window.CSS && CSS.highlights && window.Highlight) {
+    if (!START.tick) START.tick = setInterval(function () {      // 반짝반짝: 진한 노랑 ↔ 옅은 노랑
+      if (!START.r) return;
+      START.on = !START.on;
+      CSS.highlights.delete(START.on ? 'mgstart2' : 'mgstart');
+      CSS.highlights.set(START.on ? 'mgstart' : 'mgstart2', new Highlight(START.r));
+    }, 650);
+    CSS.highlights.set('mgstart', new Highlight(r));
+  }
+  startPlace();
+  if (!startOn.hooked) {
+    startOn.hooked = true;
+    var f = function () { if (START.r) requestAnimationFrame(startPlace); };
+    window.addEventListener('scroll', f, true); window.addEventListener('resize', f);
+  }
+}
+function nowStepDraw() {
+  var box = document.getElementById('nowStep'); if (!box) { startOff(); return; }
+  var k = nowStep();
+  if (!k || k.fixed || document.getElementById('essay').readOnly) startOff(); else startOn(k);
+  if (!k) { box.style.display = 'none'; return; }
+  box.style.display = ''; box.innerHTML = '';
+  if (k.fixed) {
+    box.className = 'nowstep ok';
+    box.appendChild(el('span', null, '✓ You changed your ' + k.name + '. Now you can fix other parts too — all in this one submission.'));
+    return;
+  }
+  box.className = 'nowstep';
+  var q = k.list[0].q; if (q.length > 70) q = q.slice(0, 67) + '…';
+  var t = el('span'); t.innerHTML = '<b>First, change your ' + k.name + '.</b> Start with this sentence: “' + q.replace(/</g, '&lt;') + '”';
+  box.appendChild(t);
+  var b = el('button', null, 'Show me'); b.type = 'button'; b.onclick = function () { nowStepJump(k); }; box.appendChild(b);
+  box.appendChild(el('span', 'why', (STEP_WHY[k.lv] ? STEP_WHY[k.lv] + ' Fix it first, so the other parts can follow it. ' : '') +
+    'After you change it, you can fix other parts in the same submission.'));
 }
 
 // ── ★제출 규칙 한 줄 ──
@@ -1582,6 +1674,13 @@ function submit() {
   if (state.goalReached) { st.className = 'status err'; st.textContent = 'You reached your goal! First choose "Keep going" (with a higher goal) or "Finish here".'; return; }
   if (text.trim() === htmlToMarkupFrom(state.essay).trim()) {
     st.className = 'status err'; st.textContent = 'You have not changed anything yet. Revise first, then submit.'; return;
+  }
+  var ks = nowStep();
+  if (ks && !ks.fixed) {      // ★서버에서 거절되기 전에 — 제출 횟수도 쓰지 않음
+    st.className = 'status err';
+    st.textContent = 'Not sent yet. First change your ' + ks.name + ' (the yellow box above shows the sentence). Your other changes are kept — submit them together after that.';
+    nowStepDraw(); nowStepJump(ks);
+    return;
   }
   var lim = state.limit || {};
   if (!lim.off && lim.nextAt && lim.nextAt > Date.now()) {

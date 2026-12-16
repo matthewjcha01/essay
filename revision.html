@@ -923,6 +923,12 @@ function renderMarked(box, anns, essay, extra) {
   if (!conclPara) conclPara = real.length;
   all.forEach(function (a) {
     a._step = (String(a.part || '').trim() === 'Explanation' && (Number(a.para) || 0) === conclPara) ? ORDER.length + 1 : orderStep(a.part);
+    // ★v8.9 본론은 문단 하나씩: Body 1 (Topic → Example → Explanation → Connection) → Body 2 …
+    var pa = Number(a.para) || 0;
+    if (bodyOrderOn() && a._step >= 3 && a._step <= ORDER.length) {
+      if (pa >= 2 && pa < conclPara) { a._grp = 'Body ' + (pa - 1); a._rank = 10 * (pa - 1) + (a._step - 2); }
+      else { a._grp = 'Everything else'; a._rank = 999; }
+    } else { a._grp = a._step <= ORDER.length ? ORDER[a._step - 1] : 'Everything else'; a._rank = a._step <= ORDER.length ? a._step : 999; }
   });
   box.appendChild(el('h3', null, 'Comments on your essay'));
   orderPanel(box, all);
@@ -972,29 +978,45 @@ function orderStep(part) {
   return i < 0 ? ORDER.length + 1 : i + 1;
 }
 var STEP_ANNS = [];   // ★지금 화면의 코멘트 (제출 때 어느 단계를 고쳤는지 기록용)
+function bodyOrderOn() {   // ★v8.9 2026-12-17 00:00 (서울) 이후 피드백부터 본론을 문단 하나씩
+  var o = state && state.limit && state.limit.order;
+  if (o && o.newOrder != null) return !!o.newOrder;
+  return Date.now() >= Date.UTC(2026, 11, 16, 15, 0, 0);
+}
 function orderPanel(box, all) {
   STEP_ANNS = all.filter(function (a) { return a._k !== 'good'; })
     .map(function (a) { return { s: a._step, q: String(a.quote || ''), n: a._n, p: Number(a.para) || 0 }; });
-  var names = ORDER.concat(['Everything else']);
-  var cnt = names.map(function () { return 0; });
-  all.forEach(function (a) { if (a._k !== 'good') cnt[a._step - 1]++; });
+  // 무리: 순서대로 (Thesis, Points, Body 1, Body 2 … 또는 예전 순서), 끝에 Everything else
+  var groups = [], byName = {};
+  var add = function (name, rank) { if (!byName[name]) { byName[name] = { name: name, rank: rank, cnt: 0, parts: [] }; groups.push(byName[name]); } return byName[name]; };
+  add('Thesis', 1); add('Points', 2);
+  if (!bodyOrderOn()) ORDER.slice(2).forEach(function (nm, i) { add(nm, i + 3); });
+  all.forEach(function (a) {
+    var g = add(a._grp || 'Everything else', a._grp === 'Everything else' || !a._grp ? 999 : Math.floor((a._rank || 999) / 10) * 10 || a._rank);
+    if (a._k !== 'good') { g.cnt++; var pt = String(a.part || '').trim(); if (pt && g.parts.indexOf(pt) < 0 && g.name.indexOf('Body') === 0) g.parts.push(pt); }
+  });
+  add('Everything else', 999);
+  groups.sort(function (x, y) { return x.rank - y.rank; });
   var first = -1;
-  for (var k = 0; k < cnt.length; k++) if (cnt[k]) { first = k; break; }
+  for (var k = 0; k < groups.length; k++) if (groups[k].cnt) { first = k; break; }
   var d = el('div', 'order');
   d.appendChild(el('div', 'ot', 'Fix in this order'));
   d.appendChild(el('div', 'os', first < 0
     ? 'Nothing left to fix. Nice work!'
-    : 'Start at the top. You can fix many steps in one submission — fix as much as you can before you press Submit.'));
+    : (bodyOrderOn() ? 'Start at the top. Finish one body paragraph before the next. ' : 'Start at the top. ') +
+      'You can fix many steps in one submission — fix as much as you can before you press Submit.'));
   var ol = el('ol');
-  names.forEach(function (nm, k) {
-    var li = el('li', cnt[k] ? (k === first ? 'o-open o-now' : 'o-open') : 'o-done');
+  groups.forEach(function (g, k) {
+    var li = el('li', g.cnt ? (k === first ? 'o-open o-now' : 'o-open') : 'o-done');
     li.appendChild(el('span', 'on', String(k + 1)));
-    li.appendChild(el('span', null, nm));
-    li.appendChild(el('span', 'cnt', cnt[k] ? (k === first ? 'Start here · ' : '') + cnt[k] + (cnt[k] === 1 ? ' comment' : ' comments') : '✓'));
-    if (cnt[k]) li.addEventListener('click', function () {
+    var order4 = ['Topic', 'Example', 'Explanation', 'Connection'];
+    var ps = g.parts.sort(function (x, y) { return order4.indexOf(x) - order4.indexOf(y); });
+    li.appendChild(el('span', null, g.name + (ps.length ? ' — ' + ps.join(', ') : '')));
+    li.appendChild(el('span', 'cnt', g.cnt ? (k === first ? 'Start here · ' : '') + g.cnt + (g.cnt === 1 ? ' comment' : ' comments') : '✓'));
+    if (g.cnt) li.addEventListener('click', function () {
       if (ACT) { ACT.oc = (ACT.oc || 0) + 1; ACT_DIRTY = true; }
-      var ns = all.filter(function (a) { return a._k !== 'good' && a._step === k + 1; })
-        .map(function (a) { return a._n; }).sort(function (x, y) { return x - y; });
+      var ns = all.filter(function (a) { return a._k !== 'good' && (a._grp || 'Everything else') === g.name; })
+        .sort(function (x, y) { return (x._rank || 0) - (y._rank || 0) || x._n - y._n; }).map(function (a) { return a._n; });
       for (var j = 0; j < JUMP.list.length; j++) if (JUMP.list[j].n === ns[0]) { jumpTo(j); return; }
     });
     ol.appendChild(li);
@@ -1006,7 +1028,7 @@ function orderPanel(box, all) {
 function noteLi(a) {
   var li = el('li');
   li.appendChild(el('span', 'n', String(a._n)));
-  li.appendChild(el('span', 'tag ' + a._k, (a._k === 'good' ? '' : 'Step ' + (a._step || orderStep(a.part)) + ' · ') + (a.part || '') + (a._k === 'fix' ? ' · fix' : a._k === 'good' ? ' · good' : ' · check')));
+  li.appendChild(el('span', 'tag ' + a._k, (a._grp && /^Body /.test(a._grp) ? a._grp + ' · ' : '') + (a.part || '') + (a._k === 'fix' ? ' · fix' : a._k === 'good' ? ' · good' : ' · check')));
   var t = el('span', null, (a._at === -1 && a.quote ? '“' + a.quote + '” — ' : '') + (a.note || ''));
   li.appendChild(t);
   if (a.teacher) { var tc = el('span', 'tag tch', '✓ Mr. Cha'); tc.title = 'Your teacher checked this comment.'; li.appendChild(tc); }
@@ -1449,6 +1471,15 @@ function nowStep() {
   var lim = state.limit || {};
   if (!state.full || lim.off || !lim.order || state.done || state.pending || state.firstPending) return null;
   var lv = lim.order.level, list = STEP_ANNS.filter(function (a) { return a.s === lv && a.q; });
+  if (lim.order.sents && lim.order.sents.length) {   // ★v8.9 서버가 지금 단계 문장을 알려 줌 (본론 문단 순서 포함) — 그대로 씀
+    var qs = lim.order.quotes || [];
+    var l2 = STEP_ANNS.filter(function (a) { return a.q && qs.indexOf(a.q) >= 0; });
+    var ta0 = document.getElementById('essay'); if (!ta0) return null;
+    var now0 = fixText(ta0.value != null && ta0.value !== '' ? ta0.value : (ta0.innerText || ''));
+    if (!l2.length) l2 = qs.map(function (q) { return { q: q, n: 0, s: lim.order.step, p: 0 }; });
+    return { name: lim.order.name, lv: lim.order.step || lv, list: l2,
+             fixed: lim.order.sents.some(function (x) { return now0.indexOf(x) === -1; }) };
+  }
   if (!list.length) return null;
   var ta = document.getElementById('essay'); if (!ta) return null;
   // ★v8.8 (2026-12-16 Amelia "I changed my topic but the button says I can't") 서버 순서검사_ 와 같은 기준:

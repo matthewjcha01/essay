@@ -450,8 +450,10 @@
       return '';
     }
 
+    // ★v8.2 대화 방식 아웃라인 (result.chat): 통과 전에는 칸마다 색·노트를 숨김 — Mr. Brown 이 질문으로 이끎
+    function hideColors() { return !!(result && result.chat && !result.pass); }
     function rowHtml(k, ch) {
-      var r = result && result.boxes ? result.boxes[k.id] : null;
+      var r = result && result.boxes && !hideColors() ? result.boxes[k.id] : null;
       var changed = r && sent[k.id] !== undefined && sent[k.id] !== boxValue(data, k);
       var cls = r ? ' c' + r.c + (changed ? ' stale' : '') : '';
       var msg = '';
@@ -480,6 +482,8 @@
         var n = counts();
         if (result.pass) h += '<div class="mgol-banner pass">✅ Every box is green. Your outline passed!<span class="sp"></span>' +
           (opts.onPass ? '<button class="mgol-btn go" data-a="pass">' + esc(opts.passLabel || 'Start writing →') + '</button>' : '') + '</div>';
+        else if (hideColors()) h += '<div class="mgol-banner work">💬 Mr. Brown will help you fix your outline. Talk with him in the chat. ' +
+          'When you change a box, press "Check my outline" again.</div>';
         else h += '<div class="mgol-banner work">🟢 ' + n.g + ' · 🟡 ' + n.y + ' · 🔴 ' + n.r +
           ' — Read the notes on the yellow and red boxes, fix them, then check again.</div>';
       }
@@ -655,7 +659,7 @@
     var type = typeOf(opts.type);
     if (!opts.data) { root.innerHTML = '<div class="mgolv"><div class="mgolv-empty">' + esc(opts.empty || 'No outline yet.') + '</div></div>'; return; }
     var o = fill(type, opts.data);
-    var R = opts.result && opts.result.boxes ? opts.result.boxes : {};
+    var R = opts.result && opts.result.boxes && !(opts.result.chat && !opts.result.pass) ? opts.result.boxes : {};   // ★v8.2
     var notes = !!opts.notes;
     function dot(id) { var r = R[id]; return '<span class="d ' + (r ? r.c : '') + '"></span>'; }
     function note(id) { var r = R[id]; return notes && r && r.c !== 'g' && r.n ? '<div class="mgolv-note ' + r.c + '">' + esc(r.n) + '</div>' : ''; }

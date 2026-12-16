@@ -7,7 +7,7 @@
 <title>Essay Writing</title>
 <base target="_top">
 <meta charset="utf-8">
-<script src="https://matthewjcha01.github.io/essay/outline.js?v=4"></script>
+<script src="https://matthewjcha01.github.io/essay/outline.js?v=5"></script>
 <style>
   :root {
     --ink: #1f2328; --muted: #6b7178; --line: #dfe2e6; --bg: #f5f6f8; --paper: #ffffff;
@@ -178,6 +178,28 @@
     #fbToggle { display: inline-block; float: right; font-size: 12px; background: none; border: 0; color: var(--accent); }
     #paper { padding: 28px 20px; }
   }
+  /* ★v8.2 아웃라인 Mr. Brown 채팅 */
+  #olChat { position: fixed; right: 16px; bottom: 16px; width: 380px; max-width: calc(100vw - 32px); height: 520px; max-height: calc(100vh - 32px);
+            z-index: 40; background: #fff; border: 1px solid #d9dde2; border-radius: 14px; box-shadow: 0 8px 28px rgba(0,0,0,.18);
+            display: flex; flex-direction: column; font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  #olChat.min { height: auto; }
+  #olChat.min .oc-log, #olChat.min .oc-in, #olChat.min .oc-st { display: none; }
+  #olChat .oc-h { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid #eee; font-weight: 700; color: #1f5c46; cursor: pointer; }
+  #olChat .oc-h .sp { flex: 1; } #olChat .oc-h small { font-weight: 400; color: #888; }
+  #olChat .oc-st { padding: 4px 14px; font-size: 12.5px; color: #8a6d1e; }
+  #olChat .oc-log { flex: 1; overflow-y: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+  #olChat .oc-m { max-width: 92%; padding: 8px 11px; border-radius: 13px; white-space: pre-wrap; }
+  #olChat .oc-m.b { align-self: flex-start; background: #f4f6f5; border-bottom-left-radius: 4px; }
+  #olChat .oc-m.s { align-self: flex-end; background: #e2f0e8; border-bottom-right-radius: 4px; }
+  #olChat .oc-t { color: #888; font-size: 13px; }
+  #olChat .oc-in { display: flex; gap: 6px; padding: 10px; border-top: 1px solid #eee; }
+  #olChat .oc-in textarea { flex: 1; min-height: 42px; max-height: 110px; resize: vertical; font: inherit; padding: 8px 10px; border: 1px solid #ccc; border-radius: 9px; }
+  #olChat .oc-in button { border: 0; background: #1f5c46; color: #fff; border-radius: 9px; padding: 0 14px; font-weight: 700; cursor: pointer; }
+  #olChat .oc-in button:disabled { opacity: .5; }
+  #olLock { position: fixed; inset: 0; z-index: 60; background: rgba(30,40,35,.72); display: flex; align-items: center; justify-content: center; padding: 20px; }
+  #olLock .box { background: #fff; border-radius: 16px; padding: 22px 24px; max-width: 460px; text-align: center; line-height: 1.5; }
+  #olLock .big { font-size: 34px; font-weight: 800; margin: 8px 0; color: #1f5c46; }
+  @media (max-width: 700px) { #olChat { right: 8px; left: 8px; width: auto; bottom: 8px; height: 55vh; } }
 </style>
 </head>
 <body>
@@ -812,6 +834,7 @@
     if (d.ol.need) outlineEdit(true); else outlineView();
   }
   function outlineView() {
+    olChatShow(false);     // ★v8.2
     document.body.classList.remove('ol-edit');
     $('olEdit').classList.add('hidden'); $('olEdit').innerHTML = '';
     $('olPanel').classList.remove('hidden');
@@ -847,6 +870,10 @@
           if (r.blocked) { done({ err: r.err }); return; }
           if (r.ok) { OL.data = r.data || data; OL.result = r.result; OL.count = r.count; if (r.passed) OL.passed = true; }
           done(r);
+          if (r.ok && r.result && r.result.chat) {           // ★v8.2 대화 방식 아웃라인
+            if (r.result.pass) olChatShow(false);
+            else { olChatShow(true); olCoachCall(OC.opened ? '__checked__' : '__open__'); }
+          }
         }, function () { done({ err: 'Connection error. Please press the button again.' }); });
       },
       onResult: function () {
@@ -863,7 +890,80 @@
       onKorean: koWarn
     });
     window.scrollTo(0, 0);
+    if (OL.result && OL.result.chat && !OL.result.pass) { olChatShow(true); olCoachCall('__open__'); }   // ★v8.2
     liveSoon();
+  }
+  // ═══════════ ★v8.2 아웃라인 Mr. Brown 채팅 (대화 방식 아웃라인: result.chat) ═══════════
+  //  색 대신 Mr. Brown 이 고치는 순서대로 질문. 고쳤는지는 'Check my outline' 이 판단. 엉뚱한 답 5번 → 20분 잠금.
+  var OC = { opened: false, busy: false, tick: null, st: null };
+  function olChatShow(on) {
+    var p = $('olChat');
+    if (!on) { if (p) p.remove(); olLockShow(null); return; }
+    if (p) return;
+    p = document.createElement('div'); p.id = 'olChat';
+    p.innerHTML = '<div class="oc-h"><span>💬 Mr. Brown</span><span class="sp"></span><small id="ocMin">Hide</small></div>' +
+      '<div class="oc-st" id="ocSt"></div><div class="oc-log" id="ocLog"></div>' +
+      '<div class="oc-in"><textarea id="ocIn" maxlength="1200" placeholder="Answer Mr. Brown… (Enter = send)"></textarea><button id="ocSend">Send</button></div>';
+    document.body.appendChild(p);
+    p.querySelector('.oc-h').onclick = function () { p.classList.toggle('min'); $('ocMin').textContent = p.classList.contains('min') ? 'Show' : 'Hide'; };
+    $('ocSend').onclick = olChatSend;
+    $('ocIn').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); olChatSend(); } });
+  }
+  function olChatAdd(m) {
+    var log = $('ocLog'); if (!log) return;
+    var d = document.createElement('div'); d.className = 'oc-m ' + (m.r === 's' ? 's' : 'b'); d.textContent = m.t;
+    var t = $('ocTyping'); if (t) log.insertBefore(d, t); else log.appendChild(d);
+    log.scrollTop = log.scrollHeight;
+  }
+  function olChatTyping(on) {
+    var log = $('ocLog'); if (!log) return;
+    var t = $('ocTyping');
+    if (on && !t) { t = document.createElement('div'); t.id = 'ocTyping'; t.className = 'oc-t'; t.textContent = 'Mr. Brown is reading your outline…'; log.appendChild(t); log.scrollTop = log.scrollHeight; }
+    if (!on && t) t.remove();
+    var b = $('ocSend'); if (b) b.disabled = !!on;
+  }
+  function olChatSend() {
+    var ti = $('ocIn'); if (!ti || OC.busy) return;
+    var t = ti.value.trim(); if (!t) return;
+    ti.value = ''; olChatAdd({ r: 's', t: t }); olCoachCall(t);
+  }
+  function olCoachCall(msg) {
+    if (OC.busy || !OL) return;
+    OC.busy = true; olChatTyping(true);
+    var data = OL.ed ? OL.ed.data() : OL.data;
+    call('olCoach', [TOKEN, JSON.stringify({ sub: S.id }), msg, JSON.stringify(data || {})], function (r) {
+      OC.busy = false; olChatTyping(false);
+      if (!r || r.err) { olChatAdd({ r: 'b', t: (r && r.err) || 'I could not hear you just now. Please send it again.' }); return; }
+      OC.opened = true;
+      if (r.full) { var log = $('ocLog'); if (log) log.innerHTML = ''; }
+      (r.msgs || []).forEach(olChatAdd);
+      OC.st = r.state || null;
+      var st = $('ocSt');
+      if (st) st.textContent = OC.st && OC.st.off ? 'Answers that missed: ' + OC.st.off + '/' + OC.st.offMax : '';
+      olLockShow(OC.st && OC.st.locked);
+    }, function () { OC.busy = false; olChatTyping(false); olChatAdd({ r: 'b', t: 'Connection error. Please send it again.' }); });
+  }
+  function olLockShow(lk) {
+    var old = $('olLock');
+    if (!lk || lk.until <= Date.now()) {
+      if (old) { old.remove(); clearInterval(OC.tick); OC.tick = null; if (OC.st) OC.st.locked = null; if (lk) olCoachCall('__open__'); }
+      return;
+    }
+    if (!old) {
+      old = document.createElement('div'); old.id = 'olLock';
+      old.innerHTML = '<div class="box"><div>📖 Time to reread the book</div><div class="big" id="olLockLeft"></div>' +
+        '<div id="olLockRe"></div><p style="color:#777;font-size:13.5px">You got stuck 5 times on the same step, so the answer is in the book. ' +
+        'When the timer ends, come back and tell Mr. Brown what you found.</p></div>';
+      document.body.appendChild(old);
+    }
+    $('olLockRe').textContent = lk.reread ? 'Reread: ' + lk.reread : 'Reread the part of the book your essay is about.';
+    var upd = function () {
+      var left = lk.until - Date.now();
+      if (left <= 0) { olLockShow(lk); return; }
+      var m = Math.floor(left / 60000), s2 = Math.floor(left / 1000) % 60;
+      var e2 = $('olLockLeft'); if (e2) e2.textContent = m + ':' + (s2 < 10 ? '0' : '') + s2;
+    };
+    upd(); clearInterval(OC.tick); OC.tick = setInterval(upd, 1000);
   }
   $('olRevise').onclick = function () { if (OL && !locked) outlineEdit(false); };
   $('olToggle').onclick = function () {

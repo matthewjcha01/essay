@@ -338,6 +338,8 @@
     // ★서버 자동 저장본 (검사 전 글) — 이 기기에 남은 것보다 새것이면 그것으로 (다른 기기·브라우저에서 이어 쓰기)
     if (opts.draft && opts.draft.data && opts.draft.at > resAt) data = fill(type, opts.draft.data);
     var result = opts.result || null;     // { boxes: {id:{c,n}}, pass, at }
+    // ★2026-12-16 C.A.R. 은 201 4~11권 논증형만: opts.car = 'required'(새 아웃라인에 칸을 미리 넣고 지울 수 없음) / 'off'(추가 버튼 숨김)
+    if (opts.car === 'required' && type === 'basic' && !data.car && !result) data.car = { counter: '', weak: '', rebut: '' };
     var sent = {};                        // 마지막으로 검사받은 값 (바뀐 칸은 점선)
     var showChecks = false, confirmWarn = false, busy = false, submittedHere = false;
     var last = type === 'pivot' ? 'comment' : 'connection';
@@ -508,7 +510,7 @@
           h += sec(name, canRm);
         }
         else if (k.kind === 'however') h += sec('The turn');
-        else if (k.kind === 'counter') h += sec('Counterargument (C.A.R.)', 'car');
+        else if (k.kind === 'counter') h += sec('Counterargument (C.A.R.)', opts.car === 'required' ? '' : 'car');
         else if (k.kind === 'significance') h += addButtons() + sec('Conclusion');
         h += rowHtml(k, ch);
       });
@@ -531,7 +533,7 @@
         if (data.rbodies.length < 3) h += '<button class="mgol-btn" data-a="addr">+ Add reality body</button>';
       } else {
         if (data.bodies.length < 3) h += '<button class="mgol-btn" data-a="addb">+ Add body paragraph</button>';
-        if (!data.car) h += '<button class="mgol-btn" data-a="addcar">+ Add counterargument (C.A.R.)</button>';
+        if (!data.car && opts.car !== 'off') h += '<button class="mgol-btn" data-a="addcar">+ Add counterargument (C.A.R.)</button>';
       }
       return h + '</div>';
     }

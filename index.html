@@ -7,7 +7,7 @@
 <title>Essay Writing</title>
 <base target="_top">
 <meta charset="utf-8">
-<script src="https://matthewjcha01.github.io/essay/outline.js?v=5"></script>
+<script src="https://matthewjcha01.github.io/essay/outline.js?v=6"></script>
 <style>
   :root {
     --ink: #1f2328; --muted: #6b7178; --line: #dfe2e6; --bg: #f5f6f8; --paper: #ffffff;
@@ -821,6 +821,14 @@
   //  d.ol = { type: 'basic'|'pivot', essay, need, data, result, passed, count }  (아웃라인.gs 의 아웃라인_입장정보_)
   //  need = 아직 통과한 아웃라인이 없는 새 에세이 → 아웃라인 칸 화면부터. 전부 초록이면 글쓰기 화면이 열림.
   var OL = null;
+  // ★2026-12-16 C.A.R. 은 201 4~11권(A Cup of Kindness ~ The Bronte Story)만 — 서버 리비젼.gs 반론붙이기_ 와 같은 목록
+  var OL_CAR_BOOKS = ['cup of kindness', 'frankenstein', 'justice', 'martin luther', 'formula', 'zenda', 'skyjack', 'bronte'];
+  var OL_CAR_LATE = [];   // C.A.R. 을 늦출 반 이름
+  function olCarMode(task, cls) {
+    var k = String(task || '').toLowerCase().replace(/[^a-z0-9가-힣]+/g, ' ');
+    if (/who am i/.test(k) || OL_CAR_LATE.indexOf(String(cls || '').trim()) >= 0) return 'off';
+    return OL_CAR_BOOKS.some(function (b) { return k.indexOf(b) >= 0; }) ? 'required' : 'off';
+  }
   function setupOutline(d) {
     OL = null;
     $('olPanel').classList.add('hidden');
@@ -849,7 +857,7 @@
     $('olEdit').classList.remove('hidden');
     OL.ed = MGOutline.editor($('olEdit'), {
       type: OL.type, data: OL.data, result: OL.result, count: OL.count, draft: OL.draft,
-      question: $('promptIn').value, store: 'mg_ol_' + S.id, mustPass: true,
+      question: $('promptIn').value, store: 'mg_ol_' + S.id, mustPass: true, car: olCarMode(S.과제, S.반),
       // ★검사 전에도 서버에 자동 저장 (Claude 안 부름 — 비용 없음). 다른 기기에서 열어도 이어서 씀
       autosave: function (data, done) {
         call('olDraft', [TOKEN, JSON.stringify({ sub: S.id }), JSON.stringify(data)], function (r) {

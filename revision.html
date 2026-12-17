@@ -1934,12 +1934,18 @@ function chatLockScreen() {
   if (!old) {
     old = el('div', 'chatlock'); old.id = 'chatLock';
     var b = el('div', 'box');
-    b.appendChild(el('div', null, '📖 Time to reread the book'));
+    b.appendChild(el('div', null, s.locked.kind === 'q30' ? '📖 30 questions — time to reread the book' : '📖 Time to reread the book'));
     var big = el('div', 'big'); big.id = 'chatLockLeft'; b.appendChild(big);
-    b.appendChild(el('div', null, s.locked.reread ? 'Reread: ' + s.locked.reread : 'Reread the part of the book your essay is about.'));
-    b.appendChild(el('p', 'hint', 'You got stuck 5 times on the same step, so the answer is in the book. When the timer ends, come back and tell Mr. Brown what you found.'));
+    if (s.locked.kind === 'q30') {                 // ★v10.8 질문 30번 → 2시간 잠금
+      b.appendChild(el('div', null, 'You asked Mr. Brown 30 questions. That usually means the book is not clear to you yet.'));
+      b.appendChild(el('p', 'hint', 'Everything is locked until the timer ends. Your essay is saved — nothing is deleted. Reread the book now. When the lock ends, you can ask Mr. Brown up to ' + (s.locked.extra || 15) + ' more questions, then submit your Final Draft.'));
+    } else {
+      b.appendChild(el('div', null, s.locked.reread ? 'Reread: ' + s.locked.reread : 'Reread the part of the book your essay is about.'));
+      b.appendChild(el('p', 'hint', 'You got stuck 5 times on the same step, so the answer is in the book. When the timer ends, come back and tell Mr. Brown what you found.'));
+    }
     old.appendChild(b); document.body.appendChild(old);
   }
+  var sbL = document.getElementById('submit'); if (sbL) { sbL.disabled = true; sbL.textContent = 'Locked — reread the book'; }
   var upd = function () {
     var left = s.locked.until - Date.now();
     if (left <= 0) { chatLockScreen(); return; }
@@ -1951,7 +1957,9 @@ function chatLockScreen() {
 
 // ── ★제출 규칙 한 줄 ──
 function rulesText(lim) {
-  if (state && state.ask) return 'Rules: ask Mr. Brown whenever you want help · your next submission is your Final Draft (one chance)';   // ★v10.0
+  if (state && state.ask) return state.formal
+    ? 'Rules: ask Mr. Brown when you need help (each help costs stars) · up to 30 questions, then everything locks for 2 hours and you get 15 more · your next submission is your Final Draft (one chance)'
+    : 'Rules: ask Mr. Brown when you need help (each help costs stars) · up to 30 questions · your next submission is your Final Draft (one chance)';   // ★v10.0
   if (state && state.chat) return 'Rules: fix the big parts with Mr. Brown, then submit · 3 drafts for this essay (Draft 1, Draft 2, Final)';   // ★v8.0
   var nx = lim.nextAt && lim.nextAt > Date.now()
     ? ' (next: ' + new Date(lim.nextAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + ')' : '';

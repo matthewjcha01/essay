@@ -336,6 +336,20 @@
   .stars .st-stars span { font-size: 17px; letter-spacing: 1px; }
   .stars .on { color: #e0a800; } .stars .off { color: #c9c2b0; }
   .stars .st-leg { margin-top: 4px; font-size: 11.5px; color: #7a705a; }
+  .fv-essay { background: #fff; border: 1px solid #e4e0d6; border-radius: 10px; padding: 10px 14px; margin: 6px 0 12px; font-family: Georgia, serif; font-size: 15px; line-height: 1.7; }
+  .fv-p { margin: 8px 0 4px; } .fv-n { color: #8a8270; font-size: 10px; margin-right: 2px; font-family: inherit; }
+  .fv-fix { background: #fde2e0; } .fv-check { background: #fff3c4; } .fv-good { background: #e3f3e6; }
+  .fv-notes { margin: 0 0 8px; font-family: inherit; }
+  .fv-note { font-size: 13px; padding: 4px 8px; border-left: 3px solid #ccc; margin: 3px 0; background: #fafafa; font-family: system-ui, sans-serif; line-height: 1.45; }
+  .fv-note.fv-fix { border-color: #d9534f; background: #fdf3f2; } .fv-note.fv-check { border-color: #e0a800; background: #fffaf0; } .fv-note.fv-good { border-color: #3a9a50; background: #f3faf4; }
+  .fv-form { border: 1px solid #e4e0d6; border-radius: 10px; padding: 10px 14px; margin: 10px 0; background: #fbfaf6; }
+  .fv-row { display: flex; gap: 8px; margin: 6px 0; flex-wrap: wrap; } .fv-row select { max-width: 220px; } .fv-row textarea { flex: 1; min-width: 200px; min-height: 48px; font: inherit; font-size: 14px; }
+  .fv-plus, .fv-send, .fv-accept { padding: 8px 14px; border-radius: 8px; border: 1px solid #2f4a33; background: #fff; color: #2f4a33; font: inherit; font-size: 14px; cursor: pointer; margin: 6px 6px 0 0; }
+  .fv-send { background: #fff; } .fv-accept { background: #2f4a33; color: #fff; font-weight: 700; }
+  .fv-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0 4px; }
+  .fv-done { font-weight: 700; color: #2f4a33; }
+  .fv-res { margin: 8px 0; } .fv-ri { border-radius: 8px; padding: 8px 10px; margin: 6px 0; font-size: 14px; } .fv-ri.ch { background: #eaf6ec; } .fv-ri.kp { background: #f4f2ec; }
+  .fv-q { color: #555; font-style: italic; margin: 3px 0; }
   .chat .goals-mini { margin: 4px 0 8px; padding-left: 20px; font-size: 13px; color: #444; }
 </style>
 </head>
@@ -1191,9 +1205,103 @@ function nglGate() {
   document.body.appendChild(g);
 }
 
+// ★v10.7 Final 뒤: 번호 붙은 내 글 + 첨삭, 맨 아래 이의 제기(한 번, "+"로 여러 개) · 인정
+function finalViewDraw(box, v) {
+  box.innerHTML = '';
+  var byN = {}; (v.comments || []).forEach(function (k) { if (k.n) (byN[k.n] = byN[k.n] || []).push(k); });
+  box.appendChild(el('div', 'fsec', 'Your Final Draft — with our comments'));
+  var ess = el('div', 'fv-essay');
+  var curP = 0, para = null, notes = null;
+  (v.sentences || []).forEach(function (sn) {
+    if (sn.p !== curP) { curP = sn.p; para = el('p', 'fv-p'); ess.appendChild(para); notes = el('div', 'fv-notes'); ess.appendChild(notes); }
+    var ks = byN[sn.n] || [];
+    var kind = ks.some(function (k) { return k.kind === 'fix'; }) ? 'fix' : ks.some(function (k) { return k.kind === 'check'; }) ? 'check' : ks.length ? 'good' : '';
+    var sp = el('span', 'fv-s' + (kind ? ' fv-' + kind : ''));
+    sp.appendChild(el('sup', 'fv-n', String(sn.n)));
+    sp.appendChild(document.createTextNode(sn.t + ' '));
+    para.appendChild(sp);
+    ks.forEach(function (k) {
+      var nt = el('div', 'fv-note fv-' + k.kind);
+      nt.appendChild(el('b', null, sn.n + ' · ' + k.part + ' '));
+      nt.appendChild(document.createTextNode(k.note));
+      notes.appendChild(nt);
+    });
+  });
+  box.appendChild(ess);
+  var st = v.state || {}, ap = v.appeal;
+  var bar = el('div', 'fv-bar');
+  if (ap && ap.items) {
+    var res = el('div', 'fv-res');
+    res.appendChild(el('div', 'fsec', 'Your request — what we found'));
+    if (ap.busy) res.appendChild(el('p', null, 'We are checking your request…'));
+    (ap.items || []).forEach(function (x) {
+      var it = el('div', 'fv-ri ' + (x.verdict === 'changed' ? 'ch' : 'kp'));
+      it.appendChild(el('b', null, 'Sentence ' + x.n + ': ' + (x.verdict === 'changed' ? '✅ You were right — we fixed it' + (x.points ? ' (+' + x.points + ')' : '') : '— Our comment stays')));
+      it.appendChild(el('div', 'fv-q', '“' + x.text + '”'));
+      if (x.reply) it.appendChild(el('div', null, x.reply));
+      if (x.verdict === 'changed' && x.note) it.appendChild(el('div', 'fv-q', 'New comment: ' + x.note));
+      res.appendChild(it);
+    });
+    if (ap.plus) res.appendChild(el('p', null, 'Your score went from ' + ap.before + ' to ' + ap.after + '.'));
+    box.appendChild(res);
+  }
+  if (st.final) {
+    bar.appendChild(el('div', 'fv-done', st.accepted ? '✔ You accepted this score. This essay is finished.' : '✔ This essay is finished.'));
+    box.appendChild(bar); return;
+  }
+  if (!ap) {
+    var form = el('div', 'fv-form');
+    form.appendChild(el('div', 'fsec', 'Ask us to check again'));
+    form.appendChild(el('p', 'hint', 'Do you think a comment is wrong? Choose the sentence number and tell us what we should check again, and why. You can send this only ONCE, so add everything with “+”. We change it only if we really made a mistake.'));
+    var rows = el('div'); form.appendChild(rows);
+    var addRow = function () {
+      if (rows.children.length >= (v.max || 6)) return;
+      var r = el('div', 'fv-row');
+      var sel = document.createElement('select');
+      var o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'Sentence #'; sel.appendChild(o0);
+      (v.sentences || []).forEach(function (sn) { var o = document.createElement('option'); o.value = sn.n; o.textContent = '#' + sn.n + ' — ' + sn.t.slice(0, 40) + (sn.t.length > 40 ? '…' : ''); sel.appendChild(o); });
+      var ta = document.createElement('textarea'); ta.maxLength = 600; ta.placeholder = 'What should we check again, and why?';
+      r.appendChild(sel); r.appendChild(ta); rows.appendChild(r);
+    };
+    addRow();
+    var plus = el('button', 'fv-plus', '+ Add another'); plus.type = 'button'; plus.onclick = addRow;
+    form.appendChild(plus);
+    var send = el('button', 'fv-send', 'Send my request'); send.type = 'button';
+    send.onclick = function () {
+      var items = [];
+      [].forEach.call(rows.children, function (r) { var n = r.querySelector('select').value, t = r.querySelector('textarea').value.trim(); if (n && t.length >= 5) items.push({ n: Number(n), text: t }); });
+      if (!items.length) { alert('Choose a sentence number and write what we should check.'); return; }
+      if (!window.confirm('Send ' + items.length + ' request' + (items.length > 1 ? 's' : '') + '? You can send only once.')) return;
+      send.disabled = true; send.textContent = 'Checking… about 30 seconds';
+      call('revAppeal', [TOKEN, JSON.stringify(items)], function (r) {
+        if (r && r.finalView) { state.finalView = r.finalView; if (r.finalReport) state.finalReport = r.finalReport; render(); }
+      }, function (e) { send.disabled = false; send.textContent = 'Send my request'; alert(String(e && e.message || e).replace(/^(LIMIT|CLOSED): /, '')); });
+    };
+    form.appendChild(send);
+    box.appendChild(form);
+  }
+  var acc = el('button', 'fv-accept', 'I accept this score — finalize'); acc.type = 'button';
+  acc.onclick = function () {
+    if (!window.confirm('Accept this score and finish this essay? You cannot ask us to check again after this.')) return;
+    acc.disabled = true;
+    call('revAccept', [TOKEN], function (r) { if (r && r.finalView) { state.finalView = r.finalView; render(); } }, function () { acc.disabled = false; });
+  };
+  bar.appendChild(acc);
+  if (st.deadline) bar.appendChild(el('span', 'hint', 'If you do nothing, this essay finishes by itself on ' + new Date(st.deadline).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + '.'));
+  box.appendChild(bar);
+}
+
 function renderPending(box) {
   var w = el('div', 'waitbox');
-  if (state.closedByLimit && state.finalReport) { box.appendChild(finalReportEl(state.finalReport)); startPolling(); return; }   // ★v8.4
+  if (state.closedByLimit && state.finalReport) {
+    box.appendChild(finalReportEl(state.finalReport));
+    if (state.ask && state.formal) {                          // ★v10.7 첨삭 + 이의 제기 / 인정
+      var fvb = el('div'); fvb.id = 'finalView'; box.appendChild(fvb);
+      if (state.finalView) finalViewDraw(fvb, state.finalView);
+      else callRetry('revGetPageData', [TOKEN], function (d) { if (d && d.finalView) { state.finalView = d.finalView; if (d.finalReport) state.finalReport = d.finalReport; finalViewDraw(fvb, d.finalView); } });
+    }
+    startPolling(); return;
+  }   // ★v8.4
   if (state.closedByLimit) {
     w.appendChild(el('div', 'w1', 'You used all your submissions for this essay'));
     w.appendChild(el('div', 'w2', 'Good effort! Your teacher will finish this essay with you and give you final feedback on the essay you submitted last. Your final feedback will appear in My essays → View feedback.'));

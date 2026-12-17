@@ -316,6 +316,20 @@
     .btns { width: 100%; }
     .reply .rx, .askbox button { width: auto; }
   }
+  #nglGate { position: fixed; inset: 0; z-index: 80; background: rgba(30,40,35,.6); display: flex; align-items: center; justify-content: center; padding: 16px; overflow-y: auto; }
+  #nglGate .box { background: #fff; border-radius: 14px; max-width: 560px; width: 100%; line-height: 1.5; margin: auto; border: 3px solid #b3261e; overflow: hidden; box-shadow: 0 0 0 6px rgba(179,38,30,.18); }
+  #nglGate .band { background: repeating-linear-gradient(-45deg, #b3261e 0 14px, #8f1d17 14px 28px); color: #fff; padding: 14px 20px; font-size: 21px; font-weight: 800; letter-spacing: .05em; display: flex; align-items: center; gap: 10px; }
+  #nglGate .band .ic { font-size: 28px; line-height: 1; }
+  #nglGate .inner { padding: 18px 22px 20px; }
+  #nglGate label { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0; font-size: 15px; cursor: pointer; }
+  #nglGate input[type=checkbox] { width: 18px; height: 18px; margin-top: 2px; flex: none; accent-color: #b3261e; }
+  #nglGate .rules { background: #fffaf0; border: 1px solid #e8c98f; border-radius: 10px; padding: 10px 14px 6px; margin: 14px 0 0; font-size: 14px; color: #4a3a1a; }
+  #nglGate .rules .rh { font-weight: 800; margin-bottom: 4px; }
+  #nglGate .rules ol { margin: 0; padding-left: 20px; } #nglGate .rules li { margin: 4px 0; }
+  #nglGate .btns { display: flex; justify-content: flex-end; margin-top: 14px; }
+  #nglGate button.go { padding: 10px 16px; border-radius: 8px; font-size: 15px; cursor: pointer; border: 1px solid #b3261e; background: #b3261e; color: #fff; font-weight: 700; font-family: inherit; }
+  #nglGate button.go:disabled { background: #e3b9b5; border-color: #e3b9b5; cursor: not-allowed; }
+  .chat .goals-mini { margin: 4px 0 8px; padding-left: 20px; font-size: 13px; color: #444; }
 </style>
 </head>
 <body>
@@ -1141,6 +1155,32 @@ function finalReportEl(r) {
   return d;
 }
 
+// ★v10.5 Pathways 질문 리비전: 처음 열 때 한 번 — 체크 두 개 + 규칙 (돌아가기 없음)
+function nglGate() {
+  var key = 'mg_nglgate_' + TOKEN;
+  try { if (localStorage.getItem(key)) return; } catch (e) {}
+  var g = el('div'); g.id = 'nglGate';
+  g.innerHTML = '<div class="box alarm" translate="no">' +
+    '<div class="band"><span class="ic">⚠</span> STOP — READ THIS BEFORE YOU REVISE</div><div class="inner">' +
+    '<div><b>Check each box only if it is really true.</b></div>' +
+    '<label><input type="checkbox"> <span>I understand 100% what this task is asking.</span></label>' +
+    '<label><input type="checkbox"> <span>I have an outline for how I will write.</span></label>' +
+    '<div class="rules"><div class="rh">📋 Know the rules</div><ol>' +
+    '<li><b>Everything is recorded</b> — your writing time, every change you make, and every time you leave this page.</li>' +
+    '<li><b>You submit only once more.</b> Your next submission is your <b>Final Draft</b>. Then your teacher checks it and gives your final score.</li>' +
+    '<li><b>You can ask Mr. Brown up to 30 questions.</b> How many you ask, and what you ask, can change your score.</li>' +
+    '<li><b>Your score goes into your monthly report</b> that is sent home.</li>' +
+    '</ol></div>' +
+    '<div class="btns"><button type="button" class="go" disabled>I read it all, and I am ready.</button></div></div></div>';
+  var boxes = g.querySelectorAll('input[type=checkbox]'), go = g.querySelector('.go');
+  for (var i = 0; i < boxes.length; i++) boxes[i].onchange = function () {
+    var all = true; for (var j = 0; j < boxes.length; j++) if (!boxes[j].checked) all = false;
+    go.disabled = !all;
+  };
+  go.onclick = function () { try { localStorage.setItem(key, String(Date.now())); } catch (e) {} g.remove(); };
+  document.body.appendChild(g);
+}
+
 function renderPending(box) {
   var w = el('div', 'waitbox');
   if (state.closedByLimit && state.finalReport) { box.appendChild(finalReportEl(state.finalReport)); startPolling(); return; }   // ★v8.4
@@ -1251,7 +1291,7 @@ function render() {
   var fbArea = olTabs(fbBox);   // ★원서 에세이: 피드백 | 내 아웃라인 탭 (넓은 화면은 탭 없이 가운데 칸)
   fbArea.setAttribute('data-fbarea', '1');   // ★선생님이 색을 바꾸면 이 칸만 다시 그림
   if (state.pending) renderPending(fbArea);
-  else if (state.chat && state.full && !state.firstPending && !state.done) renderChat(fbArea);   // ★v8.0 Mr. Brown 채팅
+  else if (state.chat && (state.full || state.ask) && !state.firstPending && !state.done) renderChat(fbArea);   // ★v10.5 Pathways 질문 리비전도   // ★v8.0 Mr. Brown 채팅
   else if (state.firstPending) renderFirstPending(fbArea);
   else if (state.feedback) renderFeedback(fbArea, state.feedback, state.count);
   else renderGoalsOnly(fbArea, state.goals);
@@ -1603,13 +1643,21 @@ function renderChat(box) {
   var shownL = state.score != null ? state.letter : state.firstLetter;
   if (shown != null) {
     var sc = el('div', 'prog');
-    sc.innerHTML = (state.ask ? 'Your score now: <b>' : 'Your last draft: <b>') + shown + (shownL ? ' (' + shownL + ')' : '') + '</b> · Goal: ' + (state.passScore || 80);
+    sc.innerHTML = !state.formal
+      ? 'Your score now: <b>' + shown + ' / 12</b> · Your teacher gives the final score.'      // ★v10.5 Pathways
+      : (state.ask ? 'Your score now: <b>' : 'Your last draft: <b>') + shown + (shownL ? ' (' + shownL + ')' : '') + '</b> · Goal: ' + (state.passScore || 80);
     w.appendChild(sc);
   }
   if (state.ask) {                                                          // ★v10.2 고치는 순서 (12/14 결정: 늘 보이게)
     var od = el('div', 'prog');
-    od.innerHTML = '<b>Fix in this order:</b> Thesis → Points → Body 1 → Body 2 → the rest';
+    od.innerHTML = state.formal ? '<b>Fix in this order:</b> Thesis → Points → Body 1 → Body 2 → the rest'
+      : '<b>Fix in this order:</b> Goal 1 → Goal 2 → Goal 3 → grammar';
     w.appendChild(od);
+    if (!state.formal && (state.goals || []).length) {                    // ★v10.5 Pathways 목표 늘 보이게
+      var gl = el('ol', 'goals-mini');
+      state.goals.forEach(function (g) { gl.appendChild(el('li', null, g)); });
+      w.appendChild(gl);
+    }
   }
   if (state.ask && state.areas && state.areas.length) {                   // ★v10.0 영역별 점수 (어느 문장인지는 숨김)
     var ar = el('div', 'prog');
@@ -2522,6 +2570,7 @@ callRetry('revGetPageData', [TOKEN], function (data) {
     } catch (e) {}
     render();
     if (!VIEW) { actStart(); liveStart(); }
+    if (!VIEW && state.ask && !state.formal && !state.pending && !state.done) nglGate();   // ★v10.5 Pathways: 시작 전 안내
     teacherMsgOnLoad();
     olLoad();
     if (state.essayUnsaved) {

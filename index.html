@@ -202,16 +202,27 @@
   @media (max-width: 700px) { #olChat { right: 8px; left: 8px; width: auto; bottom: 8px; height: 55vh; } }
   /* ★2026-12-18 아웃라인 전 준비 확인 (Matthew: 질문이 많은 건 책을 잘 이해하지 못해서) */
   #olGate { position: fixed; inset: 0; z-index: 60; background: rgba(30,40,35,.6); display: flex; align-items: center; justify-content: center; padding: 16px; overflow-y: auto; }
-  #olGate .box { background: #fff; border-radius: 14px; max-width: 560px; width: 100%; padding: 22px 24px; line-height: 1.5; font-family: inherit; }
+  #olGate .box { background: #fff; border-radius: 14px; max-width: 560px; width: 100%; padding: 22px 24px; line-height: 1.5; font-family: inherit; margin: auto; }
   #olGate h2 { margin: 0 0 8px; font-size: 20px; }
+  #olGate .start p { margin: 6px 0 16px; font-size: 15px; color: #444; }
   #olGate .q { background: #f6f4ee; border-left: 4px solid #2f4a33; padding: 10px 12px; margin: 10px 0 14px; font-size: 15px; }
   #olGate label { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0; font-size: 15px; cursor: pointer; }
-  #olGate input[type=checkbox] { width: 18px; height: 18px; margin-top: 2px; flex: none; }
-  #olGate .warn { background: #fff4e5; border: 1px solid #f0b46a; color: #7a4a10; border-radius: 10px; padding: 10px 12px; margin: 14px 0; font-size: 14px; }
-  #olGate .btns { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
-  #olGate button { padding: 10px 16px; border-radius: 8px; font-size: 15px; cursor: pointer; border: 1px solid #2f4a33; background: #fff; color: #2f4a33; }
-  #olGate button.go { background: #2f4a33; color: #fff; }
-  #olGate button.go:disabled { background: #b9c2ba; border-color: #b9c2ba; cursor: not-allowed; }
+  #olGate input[type=checkbox] { width: 18px; height: 18px; margin-top: 2px; flex: none; accent-color: #b3261e; }
+  #olGate .btns { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 14px; }
+  #olGate button { padding: 10px 16px; border-radius: 8px; font-size: 15px; cursor: pointer; border: 1px solid #2f4a33; background: #fff; color: #2f4a33; font-family: inherit; }
+  #olGate button.go, #olGate button.begin { background: #2f4a33; color: #fff; font-weight: 700; }
+  /* 경고 화면 — 빨간 테두리 · 줄무늬 띠 */
+  #olGate .box.alarm { border: 3px solid #b3261e; padding: 0; overflow: hidden; box-shadow: 0 0 0 6px rgba(179,38,30,.18); }
+  #olGate .alarm .band { background: repeating-linear-gradient(-45deg, #b3261e 0 14px, #8f1d17 14px 28px); color: #fff; padding: 14px 20px; font-size: 22px; font-weight: 800; letter-spacing: .06em; display: flex; align-items: center; gap: 10px; }
+  #olGate .alarm .band .ic { font-size: 28px; line-height: 1; }
+  #olGate .alarm .inner { padding: 18px 22px 20px; }
+  #olGate .alarm .q { border-left-color: #b3261e; background: #fbf3f2; }
+  #olGate .warn { background: #fdecea; border: 2px solid #b3261e; color: #7a1410; border-radius: 10px; padding: 12px 14px; margin: 14px 0 4px; font-size: 15px; }
+  #olGate .warn .big { display: block; font-size: 17px; font-weight: 800; margin-bottom: 4px; }
+  #olGate .warn .rec { display: block; margin-top: 8px; padding-top: 8px; border-top: 1px dashed #d9908a; font-weight: 800; }
+  #olGate .alarm button { border-color: #b3261e; color: #b3261e; }
+  #olGate .alarm button.go { background: #b3261e; color: #fff; }
+  #olGate .alarm button.go:disabled { background: #e3b9b5; border-color: #e3b9b5; color: #fff; cursor: not-allowed; }
 </style>
 </head>
 <body>
@@ -871,18 +882,28 @@
     if (done) { next(); return; }
     var g = document.createElement('div'); g.id = 'olGate';
     var q = ($('promptIn').value || '').trim();
-    g.innerHTML = '<div class="box" translate="no"><h2>Before you start your outline</h2>' +
+    // ① 먼저 '아웃라인 시작' 버튼 → ② 누르면 경고 화면 (Matthew 12/18 03:02)
+    g.innerHTML = '<div class="box start" translate="no"><h2>🗺 Your outline comes first</h2>' +
+      '<p>Before you write this essay, you make an outline. When your outline passes, you write your essay.</p>' +
+      '<div class="btns"><button type="button" class="begin">Start my outline →</button></div></div>';
+    g.querySelector('.begin').onclick = function () { olGateWarn(g, q, next); };
+    document.body.appendChild(g);
+  }
+  function olGateWarn(g, q, next) {
+    g.innerHTML = '<div class="box alarm" translate="no">' +
+      '<div class="band"><span class="ic">⚠</span> STOP — READ THIS FIRST</div><div class="inner">' +
       '<div>Here is the question your essay must answer:</div>' +
       '<div class="q"></div>' +
       '<div><b>Check each box only if it is really true.</b></div>' +
       '<label><input type="checkbox"> <span>I understand 100% what this question is asking.</span></label>' +
       '<label><input type="checkbox"> <span>I finished the book, and I can write the message of this book in one sentence.</span></label>' +
       '<label><input type="checkbox"> <span>I have read the whole book at least once.</span></label>' +
-      '<div class="warn"><b>⚠ Warning.</b> If you are not sure about what happens in the book and what the book is telling us, <b>do not go on.</b> Go back to the book first. ' +
+      '<div class="warn"><span class="big">⚠ Warning</span>If you are not sure about what happens in the book and what the book is telling us, <b>do not go on.</b> Go back to the book first. ' +
       'If you start anyway, you can lose a lot of points while you write and revise your essay.' +
-      '<br><b>If you are not sure, we recommend that you reread the book and come back.</b></div>' +
+      '<span class="rec">If you are not sure, we recommend that you reread the book and come back.</span></div>' +
       '<div class="btns"><button type="button" class="back">Not yet — I will reread the book</button>' +
-      '<button type="button" class="go" disabled>I am ready — start my outline</button></div></div>';
+      '<button type="button" class="go" disabled>I read it all, and I am ready.</button></div></div></div>';
+    g.scrollTop = 0;
     g.querySelector('.q').textContent = q || '(Your teacher will add the question.)';
     var boxes = g.querySelectorAll('input[type=checkbox]'), go = g.querySelector('.go');
     for (var i = 0; i < boxes.length; i++) boxes[i].onchange = function () {
@@ -895,10 +916,9 @@
       g.remove(); next();
     };
     g.querySelector('.back').onclick = function () {
-      g.querySelector('.box').innerHTML = '<h2>Good choice.</h2><p>Reread the book, then think: what is this book telling us? ' +
-        'Try to say it in one sentence. When you are sure, come back to this page and start your outline.</p>';
+      g.innerHTML = '<div class="box" translate="no"><h2>Good choice.</h2><p>Reread the book, then think: what is this book telling us? ' +
+        'Try to say it in one sentence. When you are sure, come back to this page and start your outline.</p></div>';
     };
-    document.body.appendChild(g);
   }
   function outlineEdit(first) {
     if (first && OL && !OL.exam && !OL.data && !OL.draft && !document.getElementById('olGate') && !OL.gateOk) {

@@ -1073,12 +1073,20 @@ function renderFirstPending(box) {
 function finalReportEl(r) {
   var d = el('div', 'frep');
   d.appendChild(el('h3', '', 'Your Final Draft is in. This essay is finished.'));
-  d.appendChild(el('div', 'fsub', 'Your essay did not reach our standard this time. Read why, and take one job into your next essay.'));
+  d.appendChild(el('div', 'fsub', r.score >= r.target ? 'Your essay reached our standard. Read the report, and keep what worked for your next essay.'   // ★v10.0
+    : 'Your essay did not reach our standard this time. Read why, and take one job into your next essay.'));
   var sc = el('div', 'fscore');
   var b1 = el('div', 'fbox me'); b1.appendChild(el('span', '', 'Your final score')); b1.appendChild(el('b', '', r.score + (r.letter ? ' (' + r.letter + ')' : ''))); sc.appendChild(b1);
   var b2 = el('div', 'fbox goal'); b2.appendChild(el('span', '', 'Our standard')); b2.appendChild(el('b', '', r.target + (r.targetLetter ? ' (' + r.targetLetter + ')' : ''))); sc.appendChild(b2);
   if (r.classAvg) { var b3 = el('div', 'fbox'); b3.appendChild(el('span', '', 'Your class average')); b3.appendChild(el('b', '', String(r.classAvg.avg))); sc.appendChild(b3); }
   d.appendChild(sc);
+  if (r.help) {   // ★v10.1 Mr. Brown 도움
+    var hg = el('div', 'farea ftime');
+    hg.appendChild(el('span', '', 'Questions you asked Mr. Brown')); hg.appendChild(el('span', '', String(r.help.q || 0)));
+    hg.appendChild(el('span', '', 'Times he pointed to a paragraph / a sentence')); hg.appendChild(el('span', '', (r.help.pp || 0) + ' / ' + (r.help.ps || 0)));
+    hg.appendChild(el('span', '', 'Help taken off your score')); hg.appendChild(el('span', '', r.help.pen ? '−' + r.help.pen : '0'));
+    d.appendChild(hg);
+  }
   if (r.time) {   // ★v8.7 이 에세이의 작업 기록 — 계산·추정 없이 기록된 숫자 그대로
     var t = r.time, mn = function (m) { return m == null ? '—' : m + ' min'; };
     d.appendChild(el('div', 'fsec', 'Your work record for this essay'));
@@ -1320,7 +1328,7 @@ function render() {
   var barL = el('div', 'left'); barL.appendChild(cnt);
   var lim = state.limit || {};
   var closed = !!(state.due && state.due.closed);
-  if (!lim.off && lim.perDay && !state.done && !state.pending && !state.firstPending && !closed) {
+  if (((!lim.off && lim.perDay) || state.ask) && !state.done && !state.pending && !state.firstPending && !closed) {   // ★v10.0
     var rl = el('span', 'rules1', rulesText(lim)); rl.id = 'rulesLine';   // ★제출 규칙은 한 줄로
     barL.appendChild(rl);
   }
@@ -1590,23 +1598,31 @@ var CHAT = { st: null, busy: false, tick: null, history: [] };
 function renderChat(box) {
   JUMP.list = []; JUMP.i = -1; STEP_ANNS = [];
   var w = el('div', 'chat'); w.id = 'chatBox';
-  w.appendChild(el('h2', null, 'Revise with Mr. Brown'));
+  w.appendChild(el('h2', null, state.ask ? 'Raise your score — ask Mr. Brown' : 'Revise with Mr. Brown'));
   var dr = el('div', 'drafts'); dr.id = 'chatDrafts'; w.appendChild(dr);
-  if (state.score != null) {
+  var shown = state.score != null ? state.score : state.firstScore;      // ★v10.0 Draft 1 점수도
+  var shownL = state.score != null ? state.letter : state.firstLetter;
+  if (shown != null) {
     var sc = el('div', 'prog');
-    sc.innerHTML = 'Your last draft: <b>' + state.score + (state.letter ? ' (' + state.letter + ')' : '') + '</b> · Goal: ' + (state.passScore || 80);
+    sc.innerHTML = (state.ask ? 'Your score now: <b>' : 'Your last draft: <b>') + shown + (shownL ? ' (' + shownL + ')' : '') + '</b> · Goal: ' + (state.passScore || 80);
     w.appendChild(sc);
+  }
+  if (state.ask && state.areas && state.areas.length) {                   // ★v10.0 영역별 점수 (어느 문장인지는 숨김)
+    var ar = el('div', 'prog');
+    ar.innerHTML = state.areas.map(function (a) { return a.name + ' <b>' + a.score + '</b>/' + a.max; }).join(' · ');
+    w.appendChild(ar);
   }
   var pg = el('div', 'prog'); pg.id = 'chatProg'; w.appendChild(pg);
   var log = el('div', 'log'); log.id = 'chatLog'; w.appendChild(log);
   var row = el('div', 'inrow');
   var ti = el('textarea'); ti.id = 'chatIn'; ti.maxLength = 1200;
-  ti.placeholder = 'Answer Mr. Brown here… (Enter = send, Shift+Enter = new line)';
+  ti.placeholder = state.ask ? 'Ask Mr. Brown here… (Enter = send, Shift+Enter = new line)' : 'Answer Mr. Brown here… (Enter = send, Shift+Enter = new line)';
   var sb = el('button', null, 'Send'); sb.type = 'button'; sb.id = 'chatSend';
   sb.onclick = chatSend;
   ti.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); chatSend(); } });
   row.appendChild(ti); row.appendChild(sb); w.appendChild(row);
-  w.appendChild(el('div', 'tip', 'Fix your essay on the right while you talk. When you change something, tell Mr. Brown — he reads your essay as it is now.'));
+  w.appendChild(el('div', 'tip', state.ask ? 'Mr. Brown helps when you ask. Fix your essay on the right while you talk — he reads your essay as it is now. When you are ready, submit your Final Draft (one chance).'
+    : 'Fix your essay on the right while you talk. When you change something, tell Mr. Brown — he reads your essay as it is now.'));
   box.appendChild(w);
   chatDrafts(dr);
   setTimeout(function () { (CHAT.history || []).forEach(chatAdd); coachCall('__open__'); }, 0);
@@ -1615,6 +1631,11 @@ function chatDrafts(dr) {
   dr = dr || document.getElementById('chatDrafts'); if (!dr) return;
   var used = state.count || 0;          // 고쳐서 낸 횟수 (Draft 1 = 처음 글)
   dr.innerHTML = '';
+  if (state.ask) {                       // ★v10.0 지금까지 낸 글 → Final 한 번
+    dr.appendChild(el('span', 'done', '✓ ' + (used ? 'Your essay so far' : 'Draft 1')));
+    dr.appendChild(el('span', 'now', 'Final Draft (one chance)'));
+    return;
+  }
   ['Draft 1', 'Draft 2', 'Final Draft'].forEach(function (n, i) {
     dr.appendChild(el('span', i <= used ? 'done' : (i === used + 1 ? 'now' : ''), (i <= used ? '✓ ' : '') + n));
   });
@@ -1665,7 +1686,13 @@ function coachCall(msg) {
 function chatState() {
   var s = CHAT.st; if (!s) return;
   var pg = document.getElementById('chatProg');
-  if (pg) pg.innerHTML = s.big.total
+  if (pg && s.ask) {   // ★v10.0 · ★v10.1 질문 수 · 도움 감점
+    var h = s.help || { q: 0, pen: 0, max: 5 };
+    pg.innerHTML = 'Questions asked: <b>' + h.q + '</b> · Help used: <b>' + (h.pen ? '−' + h.pen : '0') + '</b> points (max −' + h.max + ')' +
+      (s.off ? ' · Answers that missed: ' + s.off + '/' + s.offMax : '') +
+      '<br><span style="font-size:12px">When Mr. Brown points to the paragraph (−0.5) or the sentence (−1), it comes off your Final score. Finding it yourself costs nothing.</span>';
+  }
+  else if (pg) pg.innerHTML = s.big.total
     ? 'Big parts fixed: <b>' + s.big.done + ' of ' + s.big.total + '</b>' + (s.open ? ' · ✅ You can submit' : ' · Submit opens when all are fixed') +
       (s.off ? ' · Answers that missed: ' + s.off + '/' + s.offMax : '')
     : (s.open ? '✅ You can submit' : '');
@@ -1675,8 +1702,8 @@ function chatState() {
 function chatSubmitLock() {
   var btn = document.getElementById('submit'); if (!btn || !state.chat) return;
   var s = CHAT.st, used = state.count || 0;
-  var name = used >= 1 ? 'Final Draft' : 'Draft 2';
-  if (s && s.open && !s.locked) {
+  var name = (state.ask || used >= 1) ? 'Final Draft' : 'Draft 2';
+  if ((s && s.open && !s.locked) || (state.ask && !(s && s.locked))) {   // ★v10.0 질문 리비전은 잠금 없음
     if (btn.getAttribute('data-chatlock')) { btn.removeAttribute('data-chatlock'); btn.disabled = false; }
     btn.textContent = 'Submit ' + name;
   } else if (!btn.disabled || btn.getAttribute('data-chatlock')) {
@@ -1717,6 +1744,7 @@ function chatLockScreen() {
 
 // ── ★제출 규칙 한 줄 ──
 function rulesText(lim) {
+  if (state && state.ask) return 'Rules: ask Mr. Brown whenever you want help · your next submission is your Final Draft (one chance)';   // ★v10.0
   if (state && state.chat) return 'Rules: fix the big parts with Mr. Brown, then submit · 3 drafts for this essay (Draft 1, Draft 2, Final)';   // ★v8.0
   var nx = lim.nextAt && lim.nextAt > Date.now()
     ? ' (next: ' + new Date(lim.nextAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + ')' : '';
@@ -1999,10 +2027,13 @@ function submit() {
   var text = ta.value;
   if (wordCount(text) < 20) { st.className = 'status err'; st.textContent = 'Your essay is too short.'; return; }
   if (state.goalReached) { st.className = 'status err'; st.textContent = 'You reached your goal! First choose "Keep going" (with a higher goal) or "Finish here".'; return; }
-  if (text.trim() === htmlToMarkupFrom(state.essay).trim()) {
+  if (!state.ask && text.trim() === htmlToMarkupFrom(state.essay).trim()) {   // ★v10.0 질문 리비전은 그대로 Final 로 내도 됨
     st.className = 'status err'; st.textContent = 'You have not changed anything yet. Revise first, then submit.'; return;
   }
-  if (state.chat && state.full && !(CHAT.st && CHAT.st.open)) {      // ★v8.0
+  if (state.ask) {                                                    // ★v10.0 Final 한 번 — 한 번 더 확인
+    if (CHAT.st && CHAT.st.locked) { st.className = 'status err'; st.textContent = 'The page is locked. Reread the book first.'; return; }
+    if (!window.confirm('Are you sure you want to submit your essay like this?\n\nOnce you submit, this score is your FINAL score.')) return;
+  } else if (state.chat && state.full && !(CHAT.st && CHAT.st.open)) {      // ★v8.0
     st.className = 'status err'; st.textContent = 'Fix the big parts with Mr. Brown first. When he says they are fixed, you can submit.'; return;
   }
   var ks = nowStep();

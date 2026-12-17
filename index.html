@@ -863,7 +863,8 @@
     OL = { type: d.ol.type, essay: d.ol.essay, data: d.ol.data, result: d.ol.result, draft: d.ol.draft || null,
            passed: !!d.ol.passed, count: d.ol.count || 0, mode: 'view', ed: null, exam: !!d.ol.exam };
     if (OL.exam && !OL.data && OL.draft) OL.data = OL.draft.data;   // ★v9.1 EXAM: 저장한 아웃라인을 그대로 보여 줌
-    if (d.ol.need) outlineEdit(true); else outlineView();
+    if (d.ol.need) outlineEdit(true);
+    else { outlineView(); if (!OL.exam && OL.passed && !(ed.innerText || '').trim()) olGate(function () { ed.focus(); }); }   // ★12/18 아웃라인 통과 뒤 쓰기 전
   }
   function outlineView() {
     olChatShow(false);     // ★v8.2
@@ -881,17 +882,14 @@
     var done = false; try { done = !!localStorage.getItem(olGateKey()); } catch (e) {}
     if (done) { next(); return; }
     var g = document.createElement('div'); g.id = 'olGate';
-    var q = ($('promptIn').value || '').trim();
-    // ① 먼저 '아웃라인 시작' 버튼 → ② 누르면 경고 화면 (Matthew 12/18 03:02)
-    g.innerHTML = '<div class="box start" translate="no"><h2>🗺 Your outline comes first</h2>' +
-      '<p>Before you write this essay, you make an outline. When your outline passes, you write your essay.</p>' +
-      '<div class="btns"><button type="button" class="begin">Start my outline →</button></div></div>';
-    g.querySelector('.begin').onclick = function () { olGateWarn(g, q, next); };
+    var q = ($('promptIn').value || (OL && OL.data && OL.data.question) || '').trim();
+    // ★12/18 03:08 Matthew: 지금 시스템은 아웃라인이 통과하고 글을 쓰기 시작할 때 (플랫폼에서는 수업 뒤 아웃라인 시작 때)
     document.body.appendChild(g);
+    olGateWarn(g, q, next);
   }
   function olGateWarn(g, q, next) {
     g.innerHTML = '<div class="box alarm" translate="no">' +
-      '<div class="band"><span class="ic">⚠</span> STOP — READ THIS FIRST</div><div class="inner">' +
+      '<div class="band"><span class="ic">⚠</span> STOP — READ THIS BEFORE YOU WRITE</div><div class="inner">' +
       '<div>Here is the question your essay must answer:</div>' +
       '<div class="q"></div>' +
       '<div><b>Check each box only if it is really true.</b></div>' +
@@ -917,14 +915,12 @@
     };
     g.querySelector('.back').onclick = function () {
       g.innerHTML = '<div class="box" translate="no"><h2>Good choice.</h2><p>Reread the book, then think: what is this book telling us? ' +
-        'Try to say it in one sentence. When you are sure, come back to this page and start your outline.</p></div>';
+        'Try to say it in one sentence. When you are sure, come back and start writing.</p>' +
+        '<div class="btns"><button type="button" class="again">I am back — show me the checklist</button></div></div>';
+      g.querySelector('.again').onclick = function () { olGateWarn(g, q, next); };
     };
   }
   function outlineEdit(first) {
-    if (first && OL && !OL.exam && !OL.data && !OL.draft && !document.getElementById('olGate') && !OL.gateOk) {
-      olGate(function () { OL.gateOk = true; outlineEdit(first); });
-      return;
-    }
     OL.mode = 'edit';
     document.body.classList.add('ol-edit');
     $('olEdit').classList.remove('hidden');
@@ -972,6 +968,7 @@
       },
       onPass: function () {
         outlineView();
+        if (first && !OL.exam) { olGate(function () { toast('Now write your essay. Your outline is next to your paper.', 4500); ed.focus(); }); return; }   // ★12/18 쓰기 시작 전 경고
         toast(first ? 'Your outline passed! Now write your essay. Your outline is next to your paper.' : 'Your outline is updated.', 4500);
         ed.focus();
       },

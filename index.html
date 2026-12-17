@@ -883,28 +883,28 @@
     var g = document.createElement('div'); g.id = 'olGate';
     var q = ($('promptIn').value || '').trim();
     // ① 먼저 '아웃라인 시작' 버튼 → ② 누르면 경고 화면 (Matthew 12/18 03:02)
-    g.innerHTML = '<div class="box start" translate="no"><h2>🗺 Your outline comes first</h2>' +
-      '<p>Before you write this essay, you make an outline. When your outline passes, you write your essay.</p>' +
-      '<div class="btns"><button type="button" class="begin">Start my outline →</button></div></div>';
+    g.innerHTML = '<div class="box start" translate="no"><h2>🗺 아웃라인부터 시작합니다</h2>' +
+      '<p>에세이를 쓰기 전에 먼저 아웃라인을 만듭니다. 아웃라인이 통과하면 에세이를 씁니다.</p>' +
+      '<div class="btns"><button type="button" class="begin">아웃라인 시작하기 →</button></div></div>';
     g.querySelector('.begin').onclick = function () { olGateWarn(g, q, next); };
     document.body.appendChild(g);
   }
   function olGateWarn(g, q, next) {
     g.innerHTML = '<div class="box alarm" translate="no">' +
-      '<div class="band"><span class="ic">⚠</span> STOP — READ THIS FIRST</div><div class="inner">' +
-      '<div>Here is the question your essay must answer:</div>' +
+      '<div class="band"><span class="ic">⚠</span> 잠깐! 시작하기 전에 꼭 읽으세요</div><div class="inner">' +
+      '<div>이 에세이가 답해야 하는 질문:</div>' +
       '<div class="q"></div>' +
-      '<div><b>Check each box only if it is really true.</b></div>' +
-      '<label><input type="checkbox"> <span>I understand 100% what this question is asking.</span></label>' +
-      '<label><input type="checkbox"> <span>I finished the book, and I can write the message of this book in one sentence.</span></label>' +
-      '<label><input type="checkbox"> <span>I have read the whole book at least once.</span></label>' +
-      '<div class="warn"><span class="big">⚠ Warning</span>If you are not sure about what happens in the book and what the book is telling us, <b>do not go on.</b> Go back to the book first. ' +
-      'If you start anyway, you can lose a lot of points while you write and revise your essay.' +
-      '<span class="rec">If you are not sure, we recommend that you reread the book and come back.</span></div>' +
-      '<div class="btns"><button type="button" class="back">Not yet — I will reread the book</button>' +
+      '<div><b>정말 그런 경우에만 체크하세요.</b></div>' +
+      '<label><input type="checkbox"> <span>이 질문이 무엇을 묻는지 100% 이해했습니다.</span></label>' +
+      '<label><input type="checkbox"> <span>책을 끝까지 읽었고, 이 책이 주는 메시지를 한 문장으로 쓸 수 있습니다.</span></label>' +
+      '<label><input type="checkbox"> <span>책 전체를 한 번 이상 읽었습니다.</span></label>' +
+      '<div class="warn"><span class="big">⚠ 경고</span>책 내용과 이 책이 주는 메시지에 대해 확신이 없다면 <b>진행하지 마세요.</b> 먼저 책으로 돌아가세요. ' +
+      '그냥 진행하면 에세이를 쓰고 고치는 과정에서 상당한 불이익이 있을 수 있습니다.' +
+      '<span class="rec">확신이 없다면 책을 다시 읽고 돌아오는 것을 추천합니다.</span></div>' +
+      '<div class="btns"><button type="button" class="back">아직이요 — 책을 다시 읽을게요</button>' +
       '<button type="button" class="go" disabled>I read it all, and I am ready.</button></div></div></div>';
     g.scrollTop = 0;
-    g.querySelector('.q').textContent = q || '(Your teacher will add the question.)';
+    g.querySelector('.q').textContent = q || '(질문은 Google Classroom 과제에서 확인하세요.)';
     var boxes = g.querySelectorAll('input[type=checkbox]'), go = g.querySelector('.go');
     for (var i = 0; i < boxes.length; i++) boxes[i].onchange = function () {
       var all = true; for (var j = 0; j < boxes.length; j++) if (!boxes[j].checked) all = false;
@@ -916,8 +916,8 @@
       g.remove(); next();
     };
     g.querySelector('.back').onclick = function () {
-      g.innerHTML = '<div class="box" translate="no"><h2>Good choice.</h2><p>Reread the book, then think: what is this book telling us? ' +
-        'Try to say it in one sentence. When you are sure, come back to this page and start your outline.</p></div>';
+      g.innerHTML = '<div class="box" translate="no"><h2>좋은 선택이에요.</h2><p>책을 다시 읽고, 이 책이 우리에게 무엇을 말하는지 생각해 보세요. ' +
+        '한 문장으로 말할 수 있을 때, 이 페이지로 돌아와 아웃라인을 시작하세요.</p></div>';
     };
   }
   function outlineEdit(first) {

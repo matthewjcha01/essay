@@ -1083,8 +1083,6 @@ function finalReportEl(r) {
   if (r.help) {   // ★v10.1 Mr. Brown 도움
     var hg = el('div', 'farea ftime');
     hg.appendChild(el('span', '', 'Questions you asked Mr. Brown')); hg.appendChild(el('span', '', String(r.help.q || 0)));
-    hg.appendChild(el('span', '', 'Times he pointed to a paragraph / a sentence')); hg.appendChild(el('span', '', (r.help.pp || 0) + ' / ' + (r.help.ps || 0)));
-    hg.appendChild(el('span', '', 'Help taken off your score')); hg.appendChild(el('span', '', r.help.pen ? '−' + r.help.pen : '0'));
     d.appendChild(hg);
   }
   if (r.time) {   // ★v8.7 이 에세이의 작업 기록 — 계산·추정 없이 기록된 숫자 그대로
@@ -1607,6 +1605,11 @@ function renderChat(box) {
     sc.innerHTML = (state.ask ? 'Your score now: <b>' : 'Your last draft: <b>') + shown + (shownL ? ' (' + shownL + ')' : '') + '</b> · Goal: ' + (state.passScore || 80);
     w.appendChild(sc);
   }
+  if (state.ask) {                                                          // ★v10.2 고치는 순서 (12/14 결정: 늘 보이게)
+    var od = el('div', 'prog');
+    od.innerHTML = '<b>Fix in this order:</b> Thesis → Points → Body 1 → Body 2 → the rest';
+    w.appendChild(od);
+  }
   if (state.ask && state.areas && state.areas.length) {                   // ★v10.0 영역별 점수 (어느 문장인지는 숨김)
     var ar = el('div', 'prog');
     ar.innerHTML = state.areas.map(function (a) { return a.name + ' <b>' + a.score + '</b>/' + a.max; }).join(' · ');
@@ -1687,10 +1690,10 @@ function chatState() {
   var s = CHAT.st; if (!s) return;
   var pg = document.getElementById('chatProg');
   if (pg && s.ask) {   // ★v10.0 · ★v10.1 질문 수 · 도움 감점
-    var h = s.help || { q: 0, pen: 0, max: 5 };
-    pg.innerHTML = 'Questions asked: <b>' + h.q + '</b> · Help used: <b>' + (h.pen ? '−' + h.pen : '0') + '</b> points (max −' + h.max + ')' +
+    var h = s.help || { q: 0, qmax: 40 };   // ★v10.2 질문 수만 (감점 숫자는 보여 주지 않음)
+    pg.innerHTML = 'Questions asked: <b>' + h.q + '</b>' + (h.qmax ? ' / ' + h.qmax : '') +
       (s.off ? ' · Answers that missed: ' + s.off + '/' + s.offMax : '') +
-      '<br><span style="font-size:12px">When Mr. Brown points to the paragraph (−0.5) or the sentence (−1), it comes off your Final score. Finding it yourself costs nothing.</span>';
+      '<br><span style="font-size:12px">When Mr. Brown has to point to a paragraph or a sentence for you, a little comes off your Final score. Finding it yourself costs nothing.</span>';
   }
   else if (pg) pg.innerHTML = s.big.total
     ? 'Big parts fixed: <b>' + s.big.done + ' of ' + s.big.total + '</b>' + (s.open ? ' · ✅ You can submit' : ' · Submit opens when all are fixed') +

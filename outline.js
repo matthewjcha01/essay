@@ -396,9 +396,11 @@
       window.addEventListener('pagehide', function () { if (auto.t) autoNow(); });
     }
 
+    function olGrow(t) { t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; }
     function inp(path, ph, cls, area) {
       var v = get(path);
-      if (area) return '<textarea data-p="' + path + '" placeholder="' + esc(ph) + '" rows="2" maxlength="400">' + esc(v) + '</textarea>';
+      // ★12/18 북테스트: 긴 질문이 잘리지 않게 — 질문 칸은 2000자, 내용만큼 칸이 늘어남
+      if (area) return '<textarea data-p="' + path + '" placeholder="' + esc(ph) + '" rows="2" maxlength="' + (path === 'question' ? 2000 : 400) + '">' + esc(v) + '</textarea>';
       return '<input type="text" data-p="' + path + '" placeholder="' + esc(ph) + '" class="' + (cls || '') + '" maxlength="300" value="' + esc(v) + '" autocomplete="off">';
     }
     function get(path) {
@@ -524,6 +526,7 @@
            '<button class="mgol-btn" data-a="fix">Fix them</button><button class="mgol-btn" data-a="anyway">Submit anyway</button></div>';
       if (draw.err) h += '<div class="mgol-banner err" style="margin-top:10px">' + esc(draw.err) + '</div>';
       root.innerHTML = '<div class="mgol' + (opts.narrow ? ' narrow' : '') + '">' + h + '</div>';
+      Array.prototype.forEach.call(root.querySelectorAll('textarea[data-p]'), olGrow);
       window.scrollTo(0, keepY);
     }
     function addButtons() {
@@ -578,6 +581,7 @@
     root.addEventListener('input', function (e) {
       var t = e.target, p = t.getAttribute && t.getAttribute('data-p');
       if (!p) return;
+      if (t.tagName === 'TEXTAREA') olGrow(t);
       if (KO.test(t.value)) { KO.lastIndex = 0; t.value = t.value.replace(KO, ''); if (opts.onKorean) opts.onKorean(); }
       KO.lastIndex = 0;
       set(p, t.value);

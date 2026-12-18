@@ -82,7 +82,7 @@
   #mla div { line-height: 2; color: #555; }
   #promptIn { display: block; width: 100%; border: 1px dashed var(--line); border-radius: 4px; resize: vertical;
     font: bold 17px/1.6 "Times New Roman", Times, serif; padding: 6px 8px; margin: 8px 0 4px; color: #000;
-    background: #fbfbfc; min-height: 2.4em; }
+    background: #fbfbfc; min-height: 2.4em; overflow: hidden; }
   #promptIn::placeholder { color: #aaa; font-weight: normal; }
   #promptHint { font: 12px/1.4 -apple-system, "Segoe UI", sans-serif; color: var(--muted); margin: 0 0 6px; }
   #titleIn { display: block; width: 100%; text-align: center; border: 0; border-bottom: 1px dashed transparent;
@@ -360,7 +360,7 @@
       </div>
       <div id="paper">
         <div id="mla"></div>
-        <textarea id="promptIn" rows="2" maxlength="400" placeholder="Essay prompt (the question you are answering)"
+        <textarea id="promptIn" rows="2" maxlength="2000" placeholder="Essay prompt (the question you are answering)"
                   data-gramm="false" data-gramm_editor="false" data-enable-grammarly="false"></textarea>
         <div id="promptHint">You may paste the prompt here. Pasting is turned off in the title and essay.</div>
         <input id="titleIn" type="text" placeholder="Title (optional)" autocomplete="off"
@@ -974,7 +974,7 @@
       },
       onResult: function () {
         liveSoon();
-        if (!$('promptIn').value.trim() && OL.data && OL.data.question) { $('promptIn').value = OL.data.question; markDirty(); }
+        if (!$('promptIn').value.trim() && OL.data && OL.data.question) { $('promptIn').value = OL.data.question; growPrompt(); markDirty(); }
       },
       onPass: function () {
         outlineView();
@@ -1083,6 +1083,7 @@
   function render(d) {
     $('titleIn').value = d.title || '';
     $('promptIn').value = d.prompt || '';
+    setTimeout(growPrompt, 0);
     var blocks = d.blocks || [];
     if (!blocks.length) { ed.innerHTML = '<p><br></p>'; return; }
     ed.innerHTML = blocks.map(function (b) {
@@ -1251,7 +1252,11 @@
   ed.addEventListener('input', onInput);
   $('titleIn').addEventListener('input', onInput);
   // 프롬프트 칸: 붙여넣기 허용, 타이핑 기록에는 넣지 않음 (한글만 지움)
+  // ★12/18 북테스트: 긴 질문도 전부 보이게 — 내용만큼 칸이 늘어남
+  function growPrompt() { var t = $('promptIn'); t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; }
+  window.addEventListener('resize', growPrompt);
   $('promptIn').addEventListener('input', function (e) {
+    growPrompt();
     if (locked) return;
     if (!composing && !(e && e.isComposing)) stripKorean();
     markDirty();

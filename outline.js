@@ -568,11 +568,13 @@
     }
     root.addEventListener('paste', function (e) {
       var t = e.target; if (!t.getAttribute || !t.getAttribute('data-p')) return;
+      if (t.getAttribute('data-p') === 'question') return;   // ★12/18 질문 칸은 시험지에서 통째로 붙여 넣을 수 있게
       var cd = e.clipboardData || window.clipboardData, txt = cd ? (cd.getData('text/plain') || '') : '';
       if (!olOwn(txt)) { e.preventDefault(); olBlocked(t); }
     });
     root.addEventListener('drop', function (e) {
       var t = e.target; if (!t.getAttribute || !t.getAttribute('data-p')) return;
+      if (t.getAttribute('data-p') === 'question') return;
       var dt = e.dataTransfer, txt = '';
       try { txt = dt ? (dt.getData('text/plain') || '') : ''; } catch (x) {}
       if (!olOwn(txt) || (dt && dt.files && dt.files.length)) { e.preventDefault(); olBlocked(t); }

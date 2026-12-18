@@ -336,6 +336,10 @@
   .stars .st-stars span { font-size: 17px; letter-spacing: 1px; }
   .stars .on { color: #e0a800; } .stars .off { color: #c9c2b0; }
   .stars .st-leg { margin-top: 4px; font-size: 11.5px; color: #7a705a; }
+  .qpen { margin: 6px 0 10px; } .qpen .qp-row { border: 1px solid #f0d4cf; background: #fff8f6; border-radius: 10px; padding: 8px 12px; margin: 6px 0; font-size: 13.5px; }
+  .qpen .qp-top { display: flex; justify-content: space-between; gap: 10px; } .qpen .qp-pts { color: #b3261e; white-space: nowrap; }
+  .qpen .qp-ex { color: #555; font-style: italic; margin-top: 3px; } .qpen .qp-note { color: #7a5a55; font-size: 12px; margin-top: 3px; }
+  .qp-good { color: #1b5e30; font-size: 13px; margin: 4px 0 10px; }
   .fv-essay { background: #fff; border: 1px solid #e4e0d6; border-radius: 10px; padding: 10px 14px; margin: 6px 0 12px; font-family: Georgia, serif; font-size: 15px; line-height: 1.7; }
   .fv-p { margin: 8px 0 4px; } .fv-n { color: #8a8270; font-size: 10px; margin-right: 2px; font-family: inherit; }
   .fv-fix { background: #fde2e0; } .fv-check { background: #fff3c4; } .fv-good { background: #e3f3e6; }
@@ -1119,8 +1123,25 @@ function finalReportEl(r) {
     var hg = el('div', 'farea ftime');
     hg.appendChild(el('span', '', 'Questions you asked Mr. Brown')); hg.appendChild(el('span', '', String(r.help.q || 0)));
     if (r.help.stars) { hg.appendChild(el('span', '', 'Your stars')); hg.appendChild(el('span', '', '⭐ ' + r.help.stars.got + ' / ' + r.help.stars.total)); }
-    hg.appendChild(el('span', '', 'Points taken off for help')); hg.appendChild(el('span', '', r.help.pen ? '−' + r.help.pen : '0'));   // ★v10.3 리포트에는 감점 명시
+    hg.appendChild(el('span', '', r.help.rule === 'q12' ? 'Points taken off for answers you asked for' : 'Points taken off for help')); hg.appendChild(el('span', '', r.help.pen ? '−' + r.help.pen : '0'));   // ★v10.3 리포트에는 감점 명시
     d.appendChild(hg);
+    if (r.help.items && r.help.items.length) {   // ★v12.0 왜 깎였는지 — 아이가 쓴 질문이 근거
+      d.appendChild(el('div', 'fsec', 'Why points were taken off'));
+      var ql = el('div', 'qpen');
+      r.help.items.forEach(function (it) {
+        var row = el('div', 'qp-row');
+        var top = el('div', 'qp-top');
+        top.appendChild(el('span', 'qp-what', 'You ' + it.en + (it.slotName ? ' — your ' + it.slotName + (it.worth ? ' (worth ' + it.worth + ')' : '') : '') + (it.n > 1 ? ' · ' + it.n + ' times' : '')));
+        top.appendChild(el('b', 'qp-pts', '−' + it.cost));
+        row.appendChild(top);
+        if (it.ex) row.appendChild(el('div', 'qp-ex', 'You asked: “' + it.ex + '”'));
+        if (it.offered) row.appendChild(el('div', 'qp-note', it.big ? 'Mr. Brown told you the price and suggested rereading the book. You chose to get the answer.'
+          : 'Mr. Brown told you the price first. You chose to get the answer.'));
+        ql.appendChild(row);
+      });
+      d.appendChild(ql);
+      if (r.help.declined) d.appendChild(el('div', 'qp-good', 'You said “no” to a price ' + r.help.declined + (r.help.declined === 1 ? ' time' : ' times') + ' and worked it out yourself. Those cost nothing.'));
+    }
     if (r.help.stars && r.help.stars.groups && r.help.stars.groups.length) { var fs = el('div', 'stars'); starsDraw(fs, r.help.stars, false); d.appendChild(fs); }   // ★v10.6
   }
   if (r.time) {   // ★v8.7 이 에세이의 작업 기록 — 계산·추정 없이 기록된 숫자 그대로
@@ -1881,7 +1902,7 @@ function chatState() {
     var h = s.help || { q: 0, qmax: 40 };   // ★v10.2 질문 수만 (감점 숫자는 보여 주지 않음)
     pg.innerHTML = 'Questions asked: <b>' + h.q + '</b>' + (h.qmax ? ' / ' + h.qmax : '') +
       (s.off ? ' · Answers that missed: ' + s.off + '/' + s.offMax : '') +
-      '<br><span style="font-size:12px">Help from Mr. Brown costs stars.</span>';
+      '<br><span style="font-size:12px">' + (s.stars ? 'Help from Mr. Brown costs stars.' : 'Every answer you take from Mr. Brown costs points. The more you take, the more you lose.') + '</span>';   // ★v12.0
   }
   else if (pg) pg.innerHTML = s.big.total
     ? 'Big parts fixed: <b>' + s.big.done + ' of ' + s.big.total + '</b>' + (s.open ? ' · ✅ You can submit' : ' · Submit opens when all are fixed') +
@@ -1958,7 +1979,7 @@ function chatLockScreen() {
 // ── ★제출 규칙 한 줄 ──
 function rulesText(lim) {
   if (state && state.ask) return state.formal
-    ? 'Rules: ask Mr. Brown when you need help (each help costs stars) · up to 30 questions, then everything locks for 2 hours and you get 15 more · your next submission is your Final Draft (one chance)'
+    ? 'Rules: every answer you take from Mr. Brown costs points (he tells you the price first; finding it yourself is free) · up to 30 questions, then everything locks for 2 hours and you get 15 more · your next submission is your Final Draft (one chance)'   // ★v12.0
     : 'Rules: ask Mr. Brown when you need help (each help costs stars) · up to 30 questions · your next submission is your Final Draft (one chance)';   // ★v10.0
   if (state && state.chat) return 'Rules: fix the big parts with Mr. Brown, then submit · 3 drafts for this essay (Draft 1, Draft 2, Final)';   // ★v8.0
   var nx = lim.nextAt && lim.nextAt > Date.now()

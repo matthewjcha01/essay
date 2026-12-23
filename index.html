@@ -510,11 +510,18 @@
         ? '<button class="act soft" data-i="' + i + '" data-act="go">Continue</button>'
         : '<span class="tag waiting">Feedback coming</span>';
       return '<div class="my"><span class="name">' + esc(x.과제) +
-             (isNew ? '<span class="tag new">New</span>' : '') + dueLine(x) + '</span>' + right + '</div>';
+             (isNew ? '<span class="tag new">New</span>' : '') + dueLine(x) + nextLine(x, past) + '</span>' + right + '</div>';
     }).join('');
     var more = $('myMore');
     more.classList.toggle('hidden', MINE.length <= 5);
     more.textContent = mineAll ? 'Show less' : 'Show all (' + MINE.length + ')';
+  }
+  // ★12/23 다시 들어왔을 때 지금 할 일 한 줄
+  function nextLine(x, past) {
+    var t = past ? '' : x.kind === 'revise' && x.상태 === 'revise' ? '👉 Next: press Revise. Mr. Brown will tell you where to start.'
+      : (x.kind === 'revise' && x.상태 === 'first') ? 'Your draft is in. Nothing to do yet. We will email you when it is ready.'
+      : x.kind === 'writing' ? '👉 Next: press Continue to keep working.' : '';
+    return t ? '<span class="due">' + t + '</span>' : '';
   }
   // 마감일 줄 (고쳐 쓰는 중인 원서 에세이만). due 가 없으면(옛 서버·Pathways) 아무것도 안 보임
   function dueLine(x) {
@@ -987,22 +994,24 @@
       onKorean: koWarn
     });
     window.scrollTo(0, 0);
-    if (OL.result && OL.result.chat && !OL.result.pass) { olChatShow(true); olCoachCall('__open__'); }   // ★v8.2
+    // ★v8.2 · ★12/23 첫 검사 전에도 물어볼 수 있음 (EXAM 제외)
+    if (!OL.exam && (!OL.result || (OL.result.chat && !OL.result.pass))) { olChatShow(true, !OL.result && window.innerWidth < 1100); olCoachCall('__open__'); }
     liveSoon();
   }
   // ═══════════ ★v8.2 아웃라인 Mr. Brown 채팅 (대화 방식 아웃라인: result.chat) ═══════════
   //  색 대신 Mr. Brown 이 고치는 순서대로 질문. 고쳤는지는 'Check my outline' 이 판단. 엉뚱한 답 5번 → 20분 잠금.
   var OC = { opened: false, busy: false, tick: null, st: null };
-  function olChatShow(on) {
+  function olChatShow(on, small) {
     var p = $('olChat');
     if (!on) { if (p) p.remove(); olLockShow(null); return; }
     if (p) return;
     p = document.createElement('div'); p.id = 'olChat';
     p.innerHTML = '<div class="oc-h"><span>💬 Mr. Brown</span><span class="sp"></span><small id="ocMin">Hide</small></div>' +
       '<div class="oc-st" id="ocSt"></div><div class="oc-log" id="ocLog"></div>' +
-      '<div class="oc-in"><textarea id="ocIn" maxlength="1200" placeholder="Answer Mr. Brown… (Enter = send)"></textarea><button id="ocSend">Send</button></div>';
+      '<div class="oc-in"><textarea id="ocIn" maxlength="1200" placeholder="Stuck? Ask Mr. Brown here… (Enter = send)"></textarea><button id="ocSend">Send</button></div>';
     document.body.appendChild(p);
     p.querySelector('.oc-h').onclick = function () { p.classList.toggle('min'); $('ocMin').textContent = p.classList.contains('min') ? 'Show' : 'Hide'; };
+    if (small) { p.classList.add('min'); $('ocMin').textContent = 'Stuck? Ask me'; }   // 좁은 화면: 칸을 가리지 않게 접어 둠
     $('ocSend').onclick = olChatSend;
     $('ocIn').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); olChatSend(); } });
   }
@@ -1031,7 +1040,7 @@
     call('olCoach', [TOKEN, JSON.stringify({ sub: S.id }), msg, JSON.stringify(data || {})], function (r) {
       OC.busy = false; olChatTyping(false);
       if (!r || r.err) { olChatAdd({ r: 'b', t: (r && r.err) || 'I could not hear you just now. Please send it again.' }); return; }
-      OC.opened = true;
+      OC.opened = !(r.state && r.state.pre);   // 첫 검사 전 대화면, 검사 뒤에 규칙 안내부터 (__open__)
       if (r.full) { var log = $('ocLog'); if (log) log.innerHTML = ''; }
       (r.msgs || []).forEach(olChatAdd);
       OC.st = r.state || null;

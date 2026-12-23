@@ -162,7 +162,7 @@
   var G = {
     question: { w: 'Copy the essay question you are answering.', e: 'How does Ada find a place where she belongs?', c: '' },
     thesis: { w: 'One full sentence — strong, clear, universal (no character names).', e: 'When people refuse the life others have chosen for them, they find where they truly belong.', c: 'Does it answer every part of the question? Could you defend it if someone disagreed?' },
-    point: { w: '2–4 words for each piece of evidence, in the same order as your body paragraphs. Just a taste.', e: '① no place at home &nbsp;② teaching herself to walk', thin: '① home ② walking', c: 'One point for each body paragraph?' },
+    point: { w: 'A few words that say WHY your thesis is right. One for each body paragraph, in the same order.', e: '① home never let her belong &nbsp;② walking gave her a choice', thin: '① Ada leaves home (only what happened)', c: '“My thesis is right because ___.” Does your point fit?' },
     topic: { w: 'who → strong verb → what. The verb is the most important word.', e: 'Ada → refuses → Mam’s locked room', thin: 'Ada → is → sad', c: 'Does your verb make your claim feel certain?' },
     example: { w: 'The page number + the first few words of the quote. Only ONE moment — the best one.', e: 'p.15 “You can’t leave… bombs or no”', thin: 'p.15', c: 'Is this the one best moment for your topic?' },
     gap: { w: '2–3 words on each side of the arrow (what changed). Then one “so what” line that ends at your topic.', e: 'other kids leave safely → Ada stays under bombs / so what: no place in her family', thin: 'bad → worse', c: 'Is there a clear change? Does “so what” lead to your topic?' },
@@ -185,8 +185,12 @@
     point: { w: '2–4 words for each way you will compare A and B — the same way for both — in the same order as your body paragraphs.', e: '① trusting a new home &nbsp;② asking for help', thin: '① different ② same', c: 'One way of comparing for each body paragraph?' },
     topic: { w: 'who → strong verb → what, showing A and B side by side.', e: 'Jamie, unlike Ada → trusts → Susan from the first night', thin: 'Ada and Jamie → are → different', c: 'Does it name both sides? Does your verb make the claim feel certain?' }
   };
+  // ★12/23 Points 안내를 검사 기준(주제문이 맞는 이유)에 맞춤. Concession-Pivot 의 Points 는 역할이 달라 예전 안내 그대로.
+  var GP = {
+    point: { w: '2–4 words for each piece of evidence, in the same order as your body paragraphs. Just a taste.', e: '① no place at home &nbsp;② teaching herself to walk', thin: '① home ② walking', c: 'One point for each body paragraph?' }
+  };
   function guideHtml(kind, type) {
-    var g = (type === 'compare' && GC[kind]) || G[kind] || {};
+    var g = (type === 'compare' && GC[kind]) || (type === 'pivot' && GP[kind]) || G[kind] || {};
     return '<div><b>Write:</b> ' + g.w + '</div>' +
       (g.e ? '<div><b>e.g.</b> <span class="ex">' + g.e + '</span></div>' : '') +
       (g.thin ? '<div class="thin">Too thin: <span class="ex">' + g.thin + '</span></div>' : '') +

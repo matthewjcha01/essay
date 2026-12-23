@@ -7,7 +7,7 @@
 <title>Essay Writing</title>
 <base target="_top">
 <meta charset="utf-8">
-<script src="https://matthewjcha01.github.io/essay/outline.js?v=7"></script>
+<script src="https://matthewjcha01.github.io/essay/outline.js?v=8"></script>
 <style>
   :root {
     --ink: #1f2328; --muted: #6b7178; --line: #dfe2e6; --bg: #f5f6f8; --paper: #ffffff;
@@ -1033,11 +1033,14 @@
     var t = ti.value.trim(); if (!t) return;
     ti.value = ''; olChatAdd({ r: 's', t: t }); olCoachCall(t);
   }
-  function olCoachCall(msg) {
+  function olCoachCall(msg, again) {
     if (OC.busy || !OL) return;
     OC.busy = true; olChatTyping(true);
     var data = OL.ed ? OL.ed.data() : OL.data;
     call('olCoach', [TOKEN, JSON.stringify({ sub: S.id }), msg, JSON.stringify(data || {})], function (r) {
+      if (r && /busy for a moment/.test(r.err || '') && (again || 0) < 3) {   // ★12/23 바쁘면 저절로 다시 물어봄
+        setTimeout(function () { OC.busy = false; olCoachCall(msg, (again || 0) + 1); }, 3000); return;
+      }
       OC.busy = false; olChatTyping(false);
       if (!r || r.err) { olChatAdd({ r: 'b', t: (r && r.err) || 'I could not hear you just now. Please send it again.' }); return; }
       OC.opened = !(r.state && r.state.pre);   // 첫 검사 전 대화면, 검사 뒤에 규칙 안내부터 (__open__)

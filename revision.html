@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script>window.API_URL = "https://script.google.com/macros/s/AKfycbyZVv25-zBxV0-CCebo2sy9l4cRX0QmpOkS1VW5pK2IYeSWTReGFhfjVoPgspVn-uhv-g/exec";</script>
 <title>Mind Grove Revision</title>
-<script src="https://matthewjcha01.github.io/essay/outline.js?v=6"></script>
+<script src="https://matthewjcha01.github.io/essay/outline.js?v=8"></script>
 <style>
   :root {
     --bg: #F6F5F1;
@@ -1858,7 +1858,7 @@ function chatSend() {
   var m = { r: 's', t: t }; chatAdd(m); CHAT.history.push(m);
   coachCall(t);
 }
-function coachCall(msg) {
+function coachCall(msg, again) {
   if (CHAT.busy) return;
   CHAT.busy = true; chatTyping(true);
   var ta = document.getElementById('essay');
@@ -1873,6 +1873,9 @@ function coachCall(msg) {
     (r.msgs || []).forEach(function (m) { chatAdd(m); CHAT.history.push(m); });
     if (r.state) { CHAT.st = r.state; chatState(); }
   }, function (e) {
+    if (/busy for a moment/.test(String(e && e.message || e)) && (again || 0) < 3) {   // ★12/23 바쁘면 저절로 다시 물어봄
+      setTimeout(function () { CHAT.busy = false; coachCall(msg, (again || 0) + 1); }, 3000); return;
+    }
     CHAT.busy = false; chatTyping(false);
     var t = String(e && e.message || e).replace(/^(LIMIT|CLOSED): /, '');
     chatAdd({ r: 'b', t: (e && e.server) ? t : 'I could not hear you just now. Check your internet and send it again.' });

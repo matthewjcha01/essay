@@ -23,7 +23,7 @@
     '.mgol-banner{border-radius:10px;padding:10px 14px;margin:0 0 14px;font-weight:600;display:flex;gap:10px;align-items:center;flex-wrap:wrap}',
     '.mgol-banner.pass{background:var(--gbg);color:var(--g)}.mgol-banner.work{background:var(--ybg);color:var(--y)}',
     '.mgol-banner.info{background:#eef3fb;color:var(--ac);font-weight:500}.mgol-banner.err{background:var(--rbg);color:var(--r)}',
-    '.mgol-banner .sp{flex:1}',
+    '.mgol-banner .sp{flex:1}','.mgol-first{margin-left:8px;background:#d85a30;color:#fff;border-radius:10px;padding:2px 9px;font-size:12px;font-weight:700;text-transform:none;letter-spacing:0}',
     '.mgol-sec{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ac);margin:18px 0 8px;display:flex;align-items:center;gap:10px}',
     '.mgol-sec .x{margin-left:auto;font:12px -apple-system,sans-serif;text-transform:none;letter-spacing:0;background:none;border:0;color:var(--mu);cursor:pointer}',
     '.mgol-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:12px;margin:0 0 10px;align-items:stretch}',
@@ -455,7 +455,15 @@
     }
 
     // ★v8.2 대화 방식 아웃라인 (result.chat): 통과 전에는 칸마다 색·노트를 숨김 — Mr. Brown 이 질문으로 이끎
-    function hideColors() { return !!(result && result.chat && !result.pass); }
+    //  ★12/23 (Matthew) 아웃라인에서는 색 · 노트를 다시 보여 줌 + 먼저 고칠 칸 표시. (초안 뒤 리비전은 그대로 숨김)
+    function hideColors() { return false; }
+    function firstFix() {
+      if (!result || !result.boxes || result.pass) return '';
+      var L = boxList(type, data).filter(function (k) { return result.boxes[k.id] && result.boxes[k.id].c !== 'g'; });
+      function rank(id) { return /^(thesis|con|how)$/.test(id) ? 1 : /^p\d/.test(id) ? 2 : /^(b|cb|rb)\d/.test(id) ? 3 : 4; }
+      for (var r = 1; r <= 4; r++) for (var i = 0; i < L.length; i++) if (rank(L[i].id) === r) return L[i].id;
+      return '';
+    }
     function rowHtml(k, ch) {
       var r = result && result.boxes && !hideColors() ? result.boxes[k.id] : null;
       var changed = r && sent[k.id] !== undefined && sent[k.id] !== boxValue(data, k);
@@ -466,7 +474,7 @@
       if (r && r.c !== 'g' && r.n && !changed) msg += '<div class="mgol-msg note ' + r.c + '">' + esc(r.n) + '</div>';
       if (changed) msg += '<div class="mgol-msg" style="color:var(--mu);padding-left:0">Changed — it will be checked again.</div>';
       return '<div class="mgol-row" data-id="' + k.id + '"><div class="mgol-box' + cls + '"><div class="mgol-lab"><span class="mgol-dot ' + (r && !changed ? r.c : '') + '"></span>' +
-        esc(k.label) + '</div>' + boxInputs(k) + msg + '</div><div class="mgol-guide">' + guideHtml(k.kind, type) + '</div></div>';
+        esc(k.label) + (k.id === fixFirst ? '<span class="mgol-first">👉 Fix this first</span>' : '') + '</div>' + boxInputs(k) + msg + '</div><div class="mgol-guide">' + guideHtml(k.kind, type) + '</div></div>';
     }
 
     function counts() {
@@ -475,7 +483,9 @@
       return n;
     }
 
+    var fixFirst = '';
     function draw() {
+      fixFirst = firstFix();
       var ch = check(type, data), L = boxList(type, data), h = '';
       var keepY = window.scrollY;
       h += '<div class="mgol-head"><h2>' + esc(opts.title || 'My outline') + '</h2><span class="sub">' +
@@ -489,7 +499,7 @@
         else if (hideColors()) h += '<div class="mgol-banner work">💬 Mr. Brown will help you fix your outline. Talk with him in the chat. ' +
           'When you change a box, press "Check my outline" again.</div>';
         else h += '<div class="mgol-banner work">🟢 ' + n.g + ' · 🟡 ' + n.y + ' · 🔴 ' + n.r +
-          ' — Read the notes on the yellow and red boxes, fix them, then check again.</div>';
+          ' — Start with the box marked 👉 Fix this first. Read the note, fix it, then check again.' + (result.chat ? ' Not clear? Ask Mr. Brown.' : '') + '</div>';
       }
       // 질문
       h += '<div class="mgol-row" data-id="q"><div class="mgol-box"><div class="mgol-lab">Essay question</div>' + inp('question', 'The question you are answering', '', true) +
@@ -668,7 +678,7 @@
     var type = typeOf(opts.type);
     if (!opts.data) { root.innerHTML = '<div class="mgolv"><div class="mgolv-empty">' + esc(opts.empty || 'No outline yet.') + '</div></div>'; return; }
     var o = fill(type, opts.data);
-    var R = opts.result && opts.result.boxes && !(opts.result.chat && !opts.result.pass) ? opts.result.boxes : {};   // ★v8.2
+    var R = opts.result && opts.result.boxes ? opts.result.boxes : {};   // ★12/23 아웃라인은 색을 보여 줌
     var notes = !!opts.notes;
     function dot(id) { var r = R[id]; return '<span class="d ' + (r ? r.c : '') + '"></span>'; }
     function note(id) { var r = R[id]; return notes && r && r.c !== 'g' && r.n ? '<div class="mgolv-note ' + r.c + '">' + esc(r.n) + '</div>' : ''; }

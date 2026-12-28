@@ -856,10 +856,13 @@
   var OL = null;
   // ★2026-12-16 C.A.R. 은 201 4~11권(A Cup of Kindness ~ The Bronte Story)만 — 서버 리비젼.gs 반론붙이기_ 와 같은 목록
   var OL_CAR_BOOKS = ['cup of kindness', 'frankenstein', 'justice', 'martin luther', 'formula', 'zenda', 'skyjack', 'bronte'];
+  var OL_CAR_OPTIONAL = ['dorian'];   // 반론 추가 버튼을 보이되 지울 수 있음 (주제형)
   var OL_CAR_LATE = [];   // C.A.R. 을 늦출 반 이름
   function olCarMode(task, cls) {
     var k = String(task || '').toLowerCase().replace(/[^a-z0-9가-힣]+/g, ' ');
     if (/who am i/.test(k) || OL_CAR_LATE.indexOf(String(cls || '').trim()) >= 0) return 'off';
+    // ★2026-12-28 Matthew: 도리안(주제형)도 반론을 씀 — 필수는 아니고 '추가' 버튼만 보임
+    if (OL_CAR_OPTIONAL.some(function (b) { return k.indexOf(b) >= 0; })) return 'optional';
     return OL_CAR_BOOKS.some(function (b) { return k.indexOf(b) >= 0; }) ? 'required' : 'off';
   }
   function setupOutline(d) {

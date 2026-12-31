@@ -598,7 +598,14 @@
       var t = e.target, p = t.getAttribute && t.getAttribute('data-p');
       if (!p) return;
       if (t.tagName === 'TEXTAREA') olGrow(t);
-      if (KO.test(t.value)) { KO.lastIndex = 0; t.value = t.value.replace(KO, ''); if (opts.onKorean) opts.onKorean(); }
+      if (KO.test(t.value)) {
+        KO.lastIndex = 0; t.value = t.value.replace(KO, ''); if (opts.onKorean) opts.onKorean();
+        // ★2026-12-31 한글 자판이면 친 글자가 사라짐 — 칸 바로 아래에 알려 줌
+        var kw = t.parentNode && t.parentNode.querySelector('.mgol-ko');
+        if (!kw && t.parentNode) { kw = document.createElement('div'); kw.className = 'mgol-ko'; kw.style.cssText = 'color:#b3261e;font-size:12.5px;margin:4px 0 0';
+          kw.textContent = 'Your keyboard is typing Korean, so those letters were removed. Switch to English (한/영 key), then type again.'; t.parentNode.insertBefore(kw, t.nextSibling); }
+        clearTimeout(t._kw); t._kw = setTimeout(function () { if (kw && kw.parentNode) kw.parentNode.removeChild(kw); }, 8000);
+      }
       KO.lastIndex = 0;
       set(p, t.value);
       save();
@@ -641,6 +648,24 @@
     function go() {
       draw.err = '';
       if (opts.exam) { save(); if (opts.onSave) opts.onSave(JSON.parse(JSON.stringify(data))); return; }   // ★v9.1 EXAM: 저장만 (검사 없음)
+      // ★2026-12-31 (동근) 지난 검사 뒤로 아무 칸도 안 바뀌었으면 검사하지 않고, 칸에 실제로 들어 있는 글을 보여 줌
+      if (result && result.boxes && Object.keys(sent).length) {
+        var same = true, firstBad = null;
+        boxList(type, data).forEach(function (k) {
+          if (sent[k.id] !== boxValue(data, k)) same = false;
+          var bx = result.boxes[k.id];
+          if (!firstBad && bx && bx.c && bx.c !== 'g') firstBad = k;
+        });
+        if (same) {
+          var cur = firstBad ? String(boxValue(data, firstBad)).replace(/\|/g, ' / ').trim() : '';
+          draw.err = 'Nothing in your outline changed since your last check, so I did not check it again. ' +
+            (firstBad ? 'Your ' + firstBad.label + ' box still says: "' + cur + '". ' : '') +
+            'Type your new words in the box itself (keyboard in English, not Korean), wait for "✓ Saved", then press "Check my outline".';
+          draw();
+          if (firstBad) { var m = {}; m[firstBad.id] = 1; scrollFirst(m); }
+          return;
+        }
+      }
       showChecks = true;
       var ch = check(type, data);
       if (Object.keys(ch.block).length) { confirmWarn = false; draw(); scrollFirst(ch.block); return; }
